@@ -1,0 +1,709 @@
+{
+  "matrix_side_p1home_order": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      1,
+      1
+    ],
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      1
+    ],
+    [
+      1,
+      1,
+      0
+    ],
+    [
+      1,
+      1,
+      1
+    ]
+  ],
+  "scope": "Standalone PowerPC REL fixture. No full game or Rio client.",
+  "matched_state_comparisons": 16,
+  "trace_bytes": 736,
+  "control_bytes": 3748,
+  "rel_bytes": 5632,
+  "rio_subset": {
+    "contact": [
+      22136,
+      291,
+      71
+    ],
+    "positions": [
+      {
+        "mapping": "identity",
+        "side": 0,
+        "pitch": 1,
+        "team0_home": 0,
+        "paired_pitcher": 2,
+        "reported_pitcher": 2,
+        "actual_pitcher": 2,
+        "differing_rows": []
+      },
+      {
+        "mapping": "identity",
+        "side": 0,
+        "pitch": 2,
+        "team0_home": 0,
+        "paired_pitcher": 0,
+        "reported_pitcher": 0,
+        "actual_pitcher": 0,
+        "differing_rows": []
+      },
+      {
+        "mapping": "identity",
+        "side": 0,
+        "pitch": 3,
+        "team0_home": 0,
+        "paired_pitcher": 0,
+        "reported_pitcher": 0,
+        "actual_pitcher": 0,
+        "differing_rows": []
+      },
+      {
+        "mapping": "permuted",
+        "side": 0,
+        "pitch": 1,
+        "team0_home": 0,
+        "paired_pitcher": 2,
+        "reported_pitcher": 0,
+        "actual_pitcher": 2,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "permuted",
+        "side": 0,
+        "pitch": 2,
+        "team0_home": 0,
+        "paired_pitcher": 0,
+        "reported_pitcher": 2,
+        "actual_pitcher": 0,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "permuted",
+        "side": 0,
+        "pitch": 3,
+        "team0_home": 0,
+        "paired_pitcher": 0,
+        "reported_pitcher": 2,
+        "actual_pitcher": 0,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "identity",
+        "side": 0,
+        "pitch": 1,
+        "team0_home": 1,
+        "paired_pitcher": 2,
+        "reported_pitcher": 2,
+        "actual_pitcher": 2,
+        "differing_rows": []
+      },
+      {
+        "mapping": "identity",
+        "side": 0,
+        "pitch": 2,
+        "team0_home": 1,
+        "paired_pitcher": 0,
+        "reported_pitcher": 0,
+        "actual_pitcher": 0,
+        "differing_rows": []
+      },
+      {
+        "mapping": "identity",
+        "side": 0,
+        "pitch": 3,
+        "team0_home": 1,
+        "paired_pitcher": 0,
+        "reported_pitcher": 0,
+        "actual_pitcher": 0,
+        "differing_rows": []
+      },
+      {
+        "mapping": "permuted",
+        "side": 0,
+        "pitch": 1,
+        "team0_home": 1,
+        "paired_pitcher": 2,
+        "reported_pitcher": 0,
+        "actual_pitcher": 2,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "permuted",
+        "side": 0,
+        "pitch": 2,
+        "team0_home": 1,
+        "paired_pitcher": 0,
+        "reported_pitcher": 2,
+        "actual_pitcher": 0,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "permuted",
+        "side": 0,
+        "pitch": 3,
+        "team0_home": 1,
+        "paired_pitcher": 0,
+        "reported_pitcher": 2,
+        "actual_pitcher": 0,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "identity",
+        "side": 1,
+        "pitch": 1,
+        "team0_home": 0,
+        "paired_pitcher": 2,
+        "reported_pitcher": 2,
+        "actual_pitcher": 2,
+        "differing_rows": []
+      },
+      {
+        "mapping": "identity",
+        "side": 1,
+        "pitch": 2,
+        "team0_home": 0,
+        "paired_pitcher": 0,
+        "reported_pitcher": 0,
+        "actual_pitcher": 0,
+        "differing_rows": []
+      },
+      {
+        "mapping": "identity",
+        "side": 1,
+        "pitch": 3,
+        "team0_home": 0,
+        "paired_pitcher": 0,
+        "reported_pitcher": 0,
+        "actual_pitcher": 0,
+        "differing_rows": []
+      },
+      {
+        "mapping": "permuted",
+        "side": 1,
+        "pitch": 1,
+        "team0_home": 0,
+        "paired_pitcher": 2,
+        "reported_pitcher": 0,
+        "actual_pitcher": 2,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "permuted",
+        "side": 1,
+        "pitch": 2,
+        "team0_home": 0,
+        "paired_pitcher": 0,
+        "reported_pitcher": 2,
+        "actual_pitcher": 0,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "permuted",
+        "side": 1,
+        "pitch": 3,
+        "team0_home": 0,
+        "paired_pitcher": 0,
+        "reported_pitcher": 2,
+        "actual_pitcher": 0,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "identity",
+        "side": 1,
+        "pitch": 1,
+        "team0_home": 1,
+        "paired_pitcher": 2,
+        "reported_pitcher": 2,
+        "actual_pitcher": 2,
+        "differing_rows": []
+      },
+      {
+        "mapping": "identity",
+        "side": 1,
+        "pitch": 2,
+        "team0_home": 1,
+        "paired_pitcher": 0,
+        "reported_pitcher": 0,
+        "actual_pitcher": 0,
+        "differing_rows": []
+      },
+      {
+        "mapping": "identity",
+        "side": 1,
+        "pitch": 3,
+        "team0_home": 1,
+        "paired_pitcher": 0,
+        "reported_pitcher": 0,
+        "actual_pitcher": 0,
+        "differing_rows": []
+      },
+      {
+        "mapping": "permuted",
+        "side": 1,
+        "pitch": 1,
+        "team0_home": 1,
+        "paired_pitcher": 2,
+        "reported_pitcher": 0,
+        "actual_pitcher": 2,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "permuted",
+        "side": 1,
+        "pitch": 2,
+        "team0_home": 1,
+        "paired_pitcher": 0,
+        "reported_pitcher": 2,
+        "actual_pitcher": 0,
+        "differing_rows": [
+          0,
+          2
+        ]
+      },
+      {
+        "mapping": "permuted",
+        "side": 1,
+        "pitch": 3,
+        "team0_home": 1,
+        "paired_pitcher": 0,
+        "reported_pitcher": 2,
+        "actual_pitcher": 0,
+        "differing_rows": [
+          0,
+          2
+        ]
+      }
+    ],
+    "slot_0_and_2_totals": [
+      {
+        "side": 0,
+        "team0_home": 0,
+        "mapping": "identity",
+        "native": [
+          2,
+          1
+        ],
+        "rio_position": [
+          2,
+          1
+        ],
+        "paired": [
+          2,
+          1
+        ],
+        "synthetic_out_at_pitcher": [
+          1,
+          0
+        ]
+      },
+      {
+        "side": 0,
+        "team0_home": 0,
+        "mapping": "permuted",
+        "native": [
+          2,
+          1
+        ],
+        "rio_position": [
+          1,
+          2
+        ],
+        "paired": [
+          2,
+          1
+        ],
+        "synthetic_out_at_pitcher": [
+          0,
+          1
+        ]
+      },
+      {
+        "side": 0,
+        "team0_home": 1,
+        "mapping": "identity",
+        "native": [
+          2,
+          1
+        ],
+        "rio_position": [
+          2,
+          1
+        ],
+        "paired": [
+          2,
+          1
+        ],
+        "synthetic_out_at_pitcher": [
+          1,
+          0
+        ]
+      },
+      {
+        "side": 0,
+        "team0_home": 1,
+        "mapping": "permuted",
+        "native": [
+          2,
+          1
+        ],
+        "rio_position": [
+          1,
+          2
+        ],
+        "paired": [
+          2,
+          1
+        ],
+        "synthetic_out_at_pitcher": [
+          0,
+          1
+        ]
+      },
+      {
+        "side": 1,
+        "team0_home": 0,
+        "mapping": "identity",
+        "native": [
+          2,
+          1
+        ],
+        "rio_position": [
+          2,
+          1
+        ],
+        "paired": [
+          2,
+          1
+        ],
+        "synthetic_out_at_pitcher": [
+          1,
+          0
+        ]
+      },
+      {
+        "side": 1,
+        "team0_home": 0,
+        "mapping": "permuted",
+        "native": [
+          2,
+          1
+        ],
+        "rio_position": [
+          1,
+          2
+        ],
+        "paired": [
+          2,
+          1
+        ],
+        "synthetic_out_at_pitcher": [
+          0,
+          1
+        ]
+      },
+      {
+        "side": 1,
+        "team0_home": 1,
+        "mapping": "identity",
+        "native": [
+          2,
+          1
+        ],
+        "rio_position": [
+          2,
+          1
+        ],
+        "paired": [
+          2,
+          1
+        ],
+        "synthetic_out_at_pitcher": [
+          1,
+          0
+        ]
+      },
+      {
+        "side": 1,
+        "team0_home": 1,
+        "mapping": "permuted",
+        "native": [
+          2,
+          1
+        ],
+        "rio_position": [
+          1,
+          2
+        ],
+        "paired": [
+          2,
+          1
+        ],
+        "synthetic_out_at_pitcher": [
+          0,
+          1
+        ]
+      }
+    ],
+    "paired_matches": 24,
+    "rio_matches": 12
+  },
+  "events": [
+    {
+      "sequence": 1,
+      "generation": 1,
+      "kind": 1,
+      "pitch": 0,
+      "side": 4294967295,
+      "pitcher": 4294967295,
+      "batter": 4294967295,
+      "count": 0,
+      "away": 0,
+      "home": 0,
+      "rng1": 0,
+      "rng2": 0,
+      "frames": 0
+    },
+    {
+      "sequence": 2,
+      "generation": 1,
+      "kind": 2,
+      "pitch": 1,
+      "side": 1,
+      "pitcher": 2,
+      "batter": 7,
+      "count": 1,
+      "away": 0,
+      "home": 0,
+      "rng1": 0,
+      "rng2": 0,
+      "frames": 0,
+      "positions": {
+        "2": 0,
+        "1": 1,
+        "0": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8
+      }
+    },
+    {
+      "sequence": 3,
+      "generation": 1,
+      "kind": 2,
+      "pitch": 2,
+      "side": 1,
+      "pitcher": 0,
+      "batter": 7,
+      "count": 1,
+      "away": 0,
+      "home": 0,
+      "rng1": 0,
+      "rng2": 0,
+      "frames": 0,
+      "positions": {
+        "2": 2,
+        "1": 1,
+        "0": 0,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8
+      }
+    },
+    {
+      "sequence": 4,
+      "generation": 1,
+      "kind": 3,
+      "pitch": 2,
+      "side": 1,
+      "pitcher": 0,
+      "batter": 7,
+      "count": 1,
+      "away": 0,
+      "home": 0,
+      "rng1": 22136,
+      "rng2": 291,
+      "frames": 71,
+      "positions": {
+        "2": 2,
+        "1": 1,
+        "0": 0,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8
+      }
+    },
+    {
+      "sequence": 5,
+      "generation": 1,
+      "kind": 4,
+      "pitch": 2,
+      "side": 4294967295,
+      "pitcher": 4294967295,
+      "batter": 4294967295,
+      "count": 0,
+      "away": 2,
+      "home": 5,
+      "rng1": 0,
+      "rng2": 0,
+      "frames": 0
+    }
+  ],
+  "after_reload": [
+    {
+      "sequence": 1,
+      "generation": 2,
+      "kind": 1,
+      "pitch": 0,
+      "side": 4294967295,
+      "pitcher": 4294967295,
+      "batter": 4294967295,
+      "count": 0,
+      "away": 0,
+      "home": 0,
+      "rng1": 0,
+      "rng2": 0,
+      "frames": 0
+    },
+    {
+      "sequence": 2,
+      "generation": 2,
+      "kind": 2,
+      "pitch": 1,
+      "side": 0,
+      "pitcher": 2,
+      "batter": 7,
+      "count": 1,
+      "away": 0,
+      "home": 0,
+      "rng1": 0,
+      "rng2": 0,
+      "frames": 0,
+      "positions": {
+        "0": 2,
+        "1": 1,
+        "2": 0,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8
+      }
+    },
+    {
+      "sequence": 3,
+      "generation": 2,
+      "kind": 2,
+      "pitch": 2,
+      "side": 0,
+      "pitcher": 0,
+      "batter": 7,
+      "count": 1,
+      "away": 0,
+      "home": 0,
+      "rng1": 0,
+      "rng2": 0,
+      "frames": 0,
+      "positions": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8
+      }
+    },
+    {
+      "sequence": 4,
+      "generation": 2,
+      "kind": 5,
+      "pitch": 2,
+      "side": 4294967295,
+      "pitcher": 4294967295,
+      "batter": 4294967295,
+      "count": 0,
+      "away": 0,
+      "home": 0,
+      "rng1": 0,
+      "rng2": 0,
+      "frames": 0
+    }
+  ],
+  "rejected": [
+    "truncated",
+    "schema",
+    "torn sequence",
+    "ambiguous roster",
+    "stale generation",
+    "stale contact",
+    "overwritten events"
+  ]
+}

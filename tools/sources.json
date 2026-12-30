@@ -1,0 +1,50 @@
+{
+  "rio": {
+    "Source/Core/Common/CommonPaths.h": "6f56a0f16cecbbf7e08d647ddc8740d1609ff8b912f63243973a3c069f85d0b8",
+    "Source/Core/Common/FileUtil.cpp": "c76603f6348023760dd156c3100f86106fff6a985d15b4e25a85924fdca4fd8e",
+    "Source/Core/Core/Core.cpp": "25e313cbb990fe77b2c0ac7279961368a0af603273b594849cdc998054e92640",
+    "Source/Core/Core/GeckoCode.cpp": "cb66aa7a8d94052c64b582c96a20b8540ed2e1de19dc9a8b359143b19a2056e5",
+    "Source/Core/Core/GeckoCodeConfig.cpp": "914cbdc4d64aa783e61a8141f2d8e3bb34e097aa69cd28e59ae1fe9ff190d233",
+    "Source/Core/Core/GeckoCodeConfig.h": "d1adacabc64d7fcfcca812113acf64768caa82ea5901718b8d2ef94aa68ae253",
+    "Source/Core/Core/MSB_StatTracker.cpp": "5fecfefb30c0d779ed932699a3b9f7d9c69e9fabc162f1523beea48451ce26ad",
+    "Source/Core/Core/MSB_StatTracker.h": "9464ce2ad8c541db873ea483b68a6ae3824a48f81fea38b8dd2511c3ae752063",
+    "Source/Core/Core/PatchEngine.cpp": "216c2ab5824f87355a079d5335c4818dc974b5a422772d07b7f5f2a14787fa50",
+    "Source/Core/Core/TrackerAdr.h": "fa7824e9abc989f772a95e4d4a193272122b607eff21ada37d68d6845224a1ea"
+  },
+  "game": {
+    "config/GYQE01/game/symbols.txt": "374aea5dae6a83548b73d1e41ae0bda8592d772b8071d889e582857fdd5b511a",
+    "config/GYQE01/symbols.txt": "f88c6bace59caa30a507072546f63b6b9c07619e21e8ac55596ac92025bac389",
+    "include/game/ball/ball_types.h": "7fbf83576fbff6c306f49346202cafc12a1836d6e70706320a80575a77028322",
+    "include/game/baserunning/runner_types.h": "2605afca64909b9a474c6f56d09ef9a9d3717056e35fccc7c1f79539caa4fd84",
+    "include/game/batting/batter_types.h": "56d9212deb21ebf3b45ed70232f2dbe0845022e72b95558ba296f1c9a21eeb07",
+    "include/game/character_stats.h": "81ab3f258c4ff809fd40361006410a87257a7e52377aed4b5dd748535b4e1e95",
+    "include/game/fielding/fielder_types.h": "fb8d6f70ce0eb20d51c16d6e2d08bd128b4228da226910ee5c76cbfefffe5959",
+    "include/game/hud/match_hud_state.h": "42502fa794ec4d6e18cc4364e1a1456eef5de0bf03e49ca44c42ce6f27430c89",
+    "include/game/match_setup/game_logic_types.h": "12eed144697b2e493b9d3ef87235326451c58ab91e76bc307347ef0a68886d4b",
+    "include/game/match_setup/pause_menu.h": "fbb39f9b92b80ce6a70889a90802b58405b42b29d46e5094118585bfcc073ec5",
+    "include/game/pitching/pitcher_types.h": "6ada6992b577eed7a111fa9c9ec6a55f98b24a9937c883f5bd6cfad12c0465b3",
+    "include/game/replay/replay_inputs.h": "84b3f18510c66339a253c5b1f3185d76142bd5fea92e859ba81930ad88456f01",
+    "include/game/stats/at_bat_types.h": "86b7756e998c9ac69dc222387d1d304e2f2119e8bfe19ab5efab096ec7265ea2",
+    "include/game/stats/score_types.h": "6ce8aa2b8ac883d3a50d49a1ecb222ca6b08811d5a7fc9e093435cfb38ffd0a7",
+    "include/main/frontend/game_settings_screen.h": "7a8b3c2f6f1f01a34cb86e3f03308a3fb3a21e2c4d8b98df273050d4fef24dcf",
+    "include/main/frontend/game_settings_types.h": "55125910b96c813ff8e66e826772d5494a41874ee22ebfab240e82f067217c4d",
+    "include/main/system/input_types.h": "f1a18f8403e2bdc45bc9905e3eaf5f64459e7c7e535fd2b3d60b018e0df39216",
+    "include/main/team_management/roster_data.h": "4215b59fce12254d7fe1722ffa82a1d89d3a87e510b0ce196bb1e4d19dda21a4",
+    "include/static/menu_control.h": "0b2307a6f0a74bc0ad0eb0137fd26edcfcc0aa0cdde657ee6f0f8ef5958ef877",
+    "src/game/batting/batter.c": "eb0d5800ba7fa740223ab9eafff99cf4a71fbfd5d190bf8545f7383107396464",
+    "src/game/match_setup/game_rel_entry.c": "57581c017e1efde2c8114147de30dabb4d285c6f455bfd7afff5635feab65b81",
+    "src/game/match_setup/match_flow.c": "4c019b76bea3d4e09dfcbcb29f4a7e6a0b02f0302429cc321cec464c647de9d0",
+    "src/game/match_setup/pause_menu.c": "41a0900b7be3e6a46b556e1f3be92384ecdad3fa8058937f558b8472cbe21cc5",
+    "src/game/match_setup/roster_init.c": "34c1d365922b144e723e87152433f68d0cf94a5aed16221fb60368635f8902bc",
+    "src/game/stats/stat_tracking.c": "1b0df7c4267c20f40270172de3fa12469e542a001dcb1787c657b189a4c5e0b3",
+    "src/main/frontend/mb_subfunc.c": "75318dc034c8f1e64b93d39c69a094c63eab0625f672937c2e1e3eccb57b21a6",
+    "src/menus/character_select/character_select.c": "cef394dab81fa5e6064c6b02fe322051d371a6125ac7b4adfc3c66905e5ea430",
+    "tools/cvt_rel_addr_to_mapped_addr.py": "012bd5995b63050a0e73a667e6897f125f3e195fe20edc452cd2851127a8e385"
+  },
+  "gecko": {
+    "Gecko Codes/Ranked/Manual Fielder Select.c": "43b12f6c25c46a90ee676c7f52f644170caa7de7203402b97644fa7e22cde484",
+    "Gecko Codes/Rio Built-in/Checksum.c": "1e9f3245c417c058901ca982aa614b24ddfcda3ef69ecd748b3933fc241e12e6",
+    "Gecko Codes/Rio Built-in/Clear Hit Result.c": "0ede90aad7776dfe4f1284f7a6c0ee257e736d77940bc53d5929e985fa9351cb",
+    "Gecko Codes/Rio Built-in/Store Random Batting Ints.c": "0a51fb8c2e4d80457c330a18e5fab894d25b7cb45cb3b9099bbc0e8a95f1d77f"
+  }
+}
