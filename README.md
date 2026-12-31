@@ -4,7 +4,7 @@
 
 ## Repeat the official 2.3.2 control
 
-[Run the three-inning fielding swap](replay/README.md) with your own US ISO. The Python runner builds a controller movie and checks the local results against the Mac reference. Windows and Linux gameplay need independent confirmation. The automated checks use synthetic data only.
+[Run the three-inning fielding swap](replay/README.md) with your own US ISO. The Python runner builds a controller movie and checks the local results against the Mac reference. The revised comparison matched on macOS arm64 and Linux x86-64. Windows gameplay still needs confirmation. The automated checks use synthetic data only.
 
 ## Latest experiment · Rio 2.3.2
 

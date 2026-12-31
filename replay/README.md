@@ -42,12 +42,18 @@ Compare the result JSON files locally. The summary contains OS, processor archit
 
 ## What counts as a match
 
-The [reference](baseline.json) came from a fresh official 2.3.2 run on an Apple silicon Mac. A separate Mac replay matched it. The visitors won 2–0. The home starter threw two pitches. The reliever threw 25. The visitor threw 30. The first contact on pitch 2 yielded 13988, 11929 and 132.
+The [reference](baseline.json) came from a fresh official 2.3.2 run on an Apple silicon Mac. Fresh offline games matched it on macOS arm64 and Linux x86-64 with the `series-b-stock-2` runner. The Linux test used the official AppImage files in a Debian 13 container on a Rocky Linux host. A Windows game remains open. The visitors won 2–0. The home starter threw two pitches. The reliever threw 25. The visitor threw 30. The first contact on pitch 2 yielded 13988, 11929 and 132.
 
 - Compare all 57 ordered pitch events, 12 contact triples with pitch numbers, 18 final player rows and all 18 pitching totals.
 - Compare 114 ordered live updates. Check the event number, inning, half, score, pitcher and batter slots and the character, slot and position for both teams. At the start of pitch 3, the pitcher is slot 2 but the fielding list still puts slot 0 on the mound. It updates by pitch end.
 - Compare stadium, scheduled and played innings, CPU levels, final score, rosters and captains. Check for a completed offline game. Use the game ID only to reject updates from another run.
 - Use SHA-256 over sorted, compact JSON for the pitch events, selected live fields and final player rows. See `project` in [study.py](study.py) for the exact fields. The comparison excludes the rest of the report. A match does not prove that every field is correct.
+
+## Why the comparison changed
+
+The first runner reported a difference at pitch 2 in two Linux runs. The Mac wrote `"13,988"` for the first contact value. Linux wrote `"13988"`. The original event hashes compared these strings directly. The 12 contact events contained 28 formatting differences. All numeric values agreed.
+
+Use the same runner version on both machines. Version `series-b-stock-2` compares four unsigned 16-bit contact fields as integers before it hashes the pitch. These fields are `Horiz Angle`, `RNG1`, `RNG2` and `RNG3`. It accepts an integer or a decimal string with optional comma grouping. It rejects invalid grouping and values outside 0 through 65535. Every other pitch field keeps its original type and value. The controller recording and the game settings did not change.
 
 ## Reproduce the inputs
 

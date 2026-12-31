@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import re
 import struct
 import subprocess
 import sys
@@ -150,6 +151,25 @@ def digest(value):
     return hashlib.sha256(data.encode()).hexdigest()
 
 
+def contact_word(value):
+    if isinstance(value, str) and re.fullmatch(r"0|[1-9][0-9]{0,4}|[1-9][0-9]?,[0-9]{3}", value):
+        value = int(value.replace(",", ""))
+    if type(value) is not int or not 0 <= value <= 65535:
+        raise Incomplete("Expected a 16-bit contact value with optional thousands grouping")
+    return value
+
+
+def canonical_event(event):
+    if "Pitch" not in event:
+        raise Incomplete(f"Unexpected non-pitch event at index {event['Event Num']}")
+    pitch = event["Pitch"]
+    contact = pitch.get("Contact")
+    if contact is None:
+        return event
+    words = {key: contact_word(contact[key]) for key in ("Horiz Angle", "RNG1", "RNG2", "RNG3")}
+    return {**event, "Pitch": {**pitch, "Contact": {**contact, **words}}}
+
+
 def project(report, hud):
     if report["Version"] != "2.3.2":
         raise Incomplete("Use official Project Rio 2.3.2")
@@ -168,13 +188,12 @@ def project(report, hud):
             raise Incomplete(f"Missing, repeated or out-of-order update at pitch {i // 2 + 1}")
     if len(hud) != 2 * len(events):
         raise Incomplete(f"Captured {len(hud)} of {2 * len(events)} expected updates")
+    events = [canonical_event(event) for event in events]
     contacts = []
     for i, event in enumerate(events):
-        if "Pitch" not in event:
-            raise Incomplete(f"Unexpected non-pitch event at index {i}")
         contact = event["Pitch"].get("Contact")
         if contact is not None:
-            contacts.append([i + 1] + [int(str(contact[k]).replace(",", "")) for k in ("RNG1", "RNG2", "RNG3")])
+            contacts.append([i + 1, contact["RNG1"], contact["RNG2"], contact["RNG3"]])
     for entry in (roster, *hud):
         if any(entry[k]["RosterID"] != i % 9 for i, k in enumerate(ROWS)):
             raise Incomplete("Invalid roster slot")
@@ -221,7 +240,7 @@ def check_inputs():
     with tempfile.TemporaryDirectory() as folder:
         prepare(Path(folder))
     ref = json.loads(BASELINE.read_bytes())
-    if digest(ref) != "c876e0dc3ebfcfaf61c3537659cea96abae3f4a43575d815fb069fd6573ffdea":
+    if digest(ref) != "408eaeb265af8bc71c2328bc576a2744fa28547fbf0f7fad8990655388c08401":
         raise Incomplete("Invalid reference data")
     return ref
 
@@ -244,7 +263,7 @@ def main():
     mac = platform.system() == "Darwin"
     result = {"system": "macOS" if mac else platform.system(),
               "release": platform.mac_ver()[0] if mac else platform.release(), "cpu": platform.machine(),
-              "python": platform.python_version(), "study": "series-b-stock-1", "status": "INCOMPLETE"}
+              "python": platform.python_version(), "study": "series-b-stock-2", "status": "INCOMPLETE"}
     try:
         baseline = check_inputs()
         with tempfile.TemporaryDirectory(prefix="Rio study ") as tmp:
