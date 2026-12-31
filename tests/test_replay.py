@@ -22,7 +22,7 @@ def sample():
         key: {"CharID": 2, "RosterID": i % 9, "Captain": int(i % 9 == 0),
               "Defensive Stats": {"Pitches Thrown": 1}} for i, key in enumerate(study.ROWS)}
     report["Events"] = [{"Event Num": i, "Pitch": {}} for i in range(57)]
-    report["Events"][1]["Pitch"]["Contact"] = {"RNG1": "13,988", "RNG2": 11929, "RNG3": "132"}
+    report["Events"][1]["Pitch"]["Contact"] = {"Horiz Angle": "1,024", "RNG1": "13,988", "RNG2": 11929, "RNG3": "132"}
     hud = []
     for n in range(114):
         entry = dict.fromkeys(study.EVENT_FIELDS, 0)
@@ -90,6 +90,34 @@ class Replay(unittest.TestCase):
                 report["Quitter Team"] = 0
             with self.subTest(failure=failure), self.assertRaises(study.Incomplete):
                 study.project(report, hud)
+
+    def test_contact_grouping(self):
+        raw, hud = sample()
+        contact = raw["Events"][1]["Pitch"]["Contact"]
+        expected = study.project(raw, hud)
+        self.assertEqual(contact["RNG1"], "13,988")
+        for field in contact:
+            with self.subTest(field=field):
+                original = contact[field]
+                value = int(str(original).replace(",", ""))
+                for equivalent in (str(value), f"{value:,}", value):
+                    contact[field] = equivalent
+                    self.assertEqual(study.project(raw, hud), expected)
+                contact[field] = str(value + 1)
+                self.assertNotEqual(study.project(raw, hud)["events"], expected["events"])
+                contact[field] = original
+        contact["other"] = "1,024"
+        first = study.project(raw, hud)
+        contact["other"] = "1024"
+        self.assertNotEqual(study.project(raw, hud)["events"], first["events"])
+
+    def test_contact_word_limits(self):
+        self.assertEqual(study.contact_word("65,535"), 65535)
+        self.assertEqual(study.contact_word("0"), 0)
+        for invalid in (True, None, -1, 65536, 1.0, "65,536", "1,2,3", "1,23", "0,123",
+                        "1.234", "1 234", "1234,", "123,456", "12x", " 5", "01", ""):
+            with self.subTest(value=invalid), self.assertRaises(study.Incomplete):
+                study.contact_word(invalid)
 
     def test_detects_changes(self):
         raw, hud = sample()
