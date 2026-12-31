@@ -2,13 +2,17 @@
 
 [Architecture](https://mssb.coltonjbradshaw.com/developer/) · [Interactive REL study](https://mssb.coltonjbradshaw.com/developer/stats-rel/) · [Search the dependencies](https://mssb.coltonjbradshaw.com/developer/dependency-explorer/)
 
+## Repeat the official 2.3.2 control
+
+[Run the three-inning fielding swap](replay/README.md) with your own US ISO. The Python runner builds a controller movie and checks the local results against the Mac reference. Windows and Linux gameplay need independent confirmation. The automated checks use synthetic data only.
+
 ## Latest experiment · Rio 2.3.2
 
 **Can two DKs change places without losing credit?** In a three-inning offline game, home slot 0 pitched twice. Slot 2 took over for 25 pitches. Official Rio named the right pitcher but showed the old positions on the first HUD update after the swap. Refreshing the map before the HUD write raised agreement from 113/114 to **114/114**.
 
 **Can a REL replace the contact Gecko code?** In a separate pass through the same replay, the experimental client read all **12/12** contact triples from the loaded module. The original instruction stayed in place. The scratch words stayed zero. The corrected control and the direct reader produced identical normalized final reports and all 114 live updates. A control without either source matched 0/12.
 
-[Read the experiment](docs/rio-2.3.2.md) · [Inspect nine run summaries](results/rio-2.3.2.json) · [Review the reader contract](docs/contact-reader.md) · [Check the source delta](tools/check_232.py)
+[Read the experiment](docs/rio-2.3.2.md) · [Inspect nine run summaries](results/rio-2.3.2.json) · [Review the reader contract](docs/contact-reader.md) · [Verify the published inventory](tools/check_232.py)
 
 These results cover a private research client on macOS. Official Rio still uses Gecko. This repository contains the public observer, test inputs and sanitized measurements. It excludes the modified client, game files, account data and raw reports. No online or Stream Helper compatibility claim follows from this test.
 
@@ -26,7 +30,7 @@ The first test points to one rule. **Read the roster ID and the position togethe
 | [Read the earlier Mac game results](docs/mac.md) · [Check the data](results/mac.json) | Three CPU games and one matched replay in official Rio. Compare the pitch log, HUD, position counters and contact timing. |
 | [Open the field explorer](docs/index.html) | Download and open locally. Search addresses, C members, functions and Gecko codes. No server required. |
 | [Read the dependency map](docs/dependencies.md) | Trace the game, Rio, Gecko, stat files and Stream Helper. Check the 15 client code entries and optional producers. |
-| [Inspect the 166 fields](docs/fields.csv) · [Inspect the 214 read sites](docs/reads.csv) | Follow links to the exact pinned source. Distinguish active fields, aliases and unused declarations. |
+| [Inspect the 168 fields](docs/fields.csv) · [Inspect the 216 read sites](docs/reads.csv) | Follow links to the exact pinned source. Distinguish active fields, aliases and unused declarations. |
 | [Review the test](docs/probe.md) · [Inspect the results](results/probe.json) | Rebuild the two small PowerPC modules. Repeat the swap. Check the limits. |
 
 ## Check the evidence without a disc
@@ -39,7 +43,7 @@ python3 -B -m unittest discover -s tests -v
 
 Review the [game entry points](probe/game_entry.c), [event writer](probe/observer.c), [record format](probe/observer.h) and [reader](probe/reader.py). Follow the [build instructions](docs/probe.md#rebuild-without-game-files) for the separate PowerPC test.
 
-The in-game comparison requires a private copy of the US game and matching controller inputs. This repository contains the observer and comparison tools. It excludes the disc, controller recordings, private setup and raw player reports. The game tests used Rio 2.3.0. The inventory uses the pinned Rio 2.3.1 source.
+The in-game comparison requires a private copy of the US game and matching controller inputs. This repository contains the observer and comparison tools. It excludes the game, raw reports and private client builds. The kit regenerates the series B controller recording. Series A used Rio 2.3.0. Series B and the source inventory use Rio 2.3.2.
 
 ## What ran inside the game
 
@@ -57,7 +61,7 @@ Home slot 2 threw **36 pitches**. The HUD identified slot 2 as pitcher on each o
 
 ## Isolated PowerPC comparison
 
-The inventory covers [Rio 2.3.1](https://github.com/ProjectRio/client/tree/e586078a193a04231593da7b647acd62728874c0) and the US game (`GYQE01`). The tracker uses **145 read keys**. The game module owns 100. The main executable owns 41. Four read values from addresses used by Gecko codes. A separate Gecko code clears a native result byte.
+The inventory covers [Rio 2.3.2](https://github.com/ProjectRio/client/tree/d9ef8a4808b529c9a022634f98b6d472c1b6e4d3) and the US game (`GYQE01`). The tracker uses **147 read keys**. The game module owns 102. The main executable owns 41. Four read values from addresses used by Gecko codes. A separate Gecko code clears a native result byte.
 
 The initial test ran compiled PowerPC code in an isolated CPU. It compared the game's lineup table with the [Rio fielding tracker](https://github.com/ProjectRio/client/blob/e586078a193a04231593da7b647acd62728874c0/Source/Core/Core/MSB_StatTracker.h#L1131-L1171) compiled against the same data. Each of two players had character ID 2. Slot 2 pitched once. Slot 0 then pitched twice.
 

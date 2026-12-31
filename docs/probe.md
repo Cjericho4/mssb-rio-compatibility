@@ -46,7 +46,7 @@ The final row calls the Rio counter directly with one hypothetical out. No ball 
 
 ## Rebuild without game files
 
-Use clean source trees at the [listed revisions](dependencies.md#scope). Set `RIO`, `GAME` and `GECKO` to the roots of the client, mssb-dtk and Gecko trees. Use absolute paths. Run the commands at the root of this project. Use Clang with the PowerPC target, a host C++17 compiler and Python 3.12. The reader and saved-result tests need only Python.
+The original run used 2.3.1. These commands now check 2.3.2. Use clean source trees at the [listed revisions](dependencies.md#scope). Set `RIO`, `GAME` and `GECKO` to the roots of the client, mssb-dtk and Gecko trees. Use absolute paths. Run the commands at the root of this project. Use Clang with the PowerPC target, a host C++17 compiler and Python 3.12. The reader and saved-result tests need only Python.
 
 ```sh
 python3 -B -m unittest discover -s tests -v

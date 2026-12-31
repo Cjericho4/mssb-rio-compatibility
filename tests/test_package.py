@@ -24,22 +24,39 @@ def rows(filename):
 class Catalog(unittest.TestCase):
     def test_sites(self):
         sites = rows("reads.csv")
-        self.assertEqual(len({(s["file"],s["line"],s["column"]) for s in sites}), 214)
-        self.assertEqual(Counter(s["kind"] for s in sites), {"direct":178, "TrackerAdr":36})
+        self.assertEqual(len({(s["file"],s["line"],s["column"]) for s in sites}), 216)
+        self.assertEqual(Counter(s["kind"] for s in sites), {"direct":180, "TrackerAdr":36})
         fields = rows("fields.csv")
-        self.assertEqual(len(set(f["key"] for f in fields)),166)
+        self.assertEqual(len(set(f["key"] for f in fields)),168)
         active = [f for f in fields if f["status"] == "read"]
         keys = {k for s in sites for k in s["fields"].split(" or ")}
         self.assertEqual(keys, {f["key"] for f in active})
         self.assertTrue(all(f["definition"] and f["symbol"] and f["width"] for f in active))
         self.assertTrue(all(s["method"] and s["source"] for s in sites))
         self.assertEqual(Counter(f["module"] for f in active),
-                         {"game.rel":100, "main.dol":41, "Gecko scratch":4})
+                         {"game.rel":102, "main.dol":41, "Gecko scratch":4})
+
+    def test_cpu_reads(self):
+        fields = {f["key"]: f for f in rows("fields.csv")}
+        sites = rows("reads.csv")
+        for key, address, member, width, operand in (
+            ("aTeamIsCPU", "0x80892ACA", "teamIsCPU", "U8", "aTeamIsCPU + team"),
+            ("aCPULevel", "0x808929A0", "AIDifficulty0Special3Weak", "U32",
+             "aCPULevel + (is_away ? 0 : 4)"),
+        ):
+            row = fields[key]
+            self.assertEqual((row["declared"], row["member"]), (address, "g_GameLogic." + member + "[0]"))
+            self.assertEqual(row["methods"], "initPlayerInfo")
+            self.assertEqual([(r["width"], r["operand_or_label"]) for r in sites if r["fields"] == key],
+                             [(width, operand)])
+        self.assertEqual(len({r["method"] for r in sites}), 21)
+        for link in [r["source"] for r in sites] + [row["rio"] for row in fields.values()]:
+            self.assertIn("/d9ef8a4808b529c9a022634f98b6d472c1b6e4d3/", link)
 
     def test_explorer(self):
         html = page()
         self.assertEqual(html, (ROOT/"docs/index.html").read_text())
-        self.assertEqual(html.count("<details "),166)
+        self.assertEqual(html.count("<details "),168)
         self.assertEqual(html.count('data-code="yes"'),5)
         self.assertIn("0/12 matched",html)
         self.assertNotIn("script src=", html)

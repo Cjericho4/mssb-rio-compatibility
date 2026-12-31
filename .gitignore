@@ -19,3 +19,6 @@ HudFiles/
 StatFiles/
 User/
 *.ini
+*.dtm
+profile/
+replay/result*.json
