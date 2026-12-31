@@ -65,7 +65,7 @@ small{display:block;font:400 .84rem/1.42 -apple-system,BlinkMacSystemFont,"Segoe
 li{padding:.3rem 0}#count{color:var(--dim);font-size:.92rem}footer{margin:2rem 0}
 @media(max-width:760px){.metrics{grid-template-columns:1fr 1fr}.head{display:none}summary{grid-template-columns:1fr 1fr 2rem}.key{grid-column:1/-1}.filters{position:static}table{font-size:.78rem}td,th{padding:.28rem}.case{padding:.7rem}label{max-width:100%}.expanded{margin:.7rem 0}}
 </style>
-<header><div><span class="kicker">Mario Superstar Baseball &nbsp; / &nbsp; GYQE01 &nbsp; / &nbsp; Rio 2.3.1</span>
+<header><div><span class="kicker">Mario Superstar Baseball &nbsp; / &nbsp; GYQE01 &nbsp; / &nbsp; Rio 2.3.2</span>
 <h1>Stat tracker field guide</h1>
 <p>Trace a Rio read back to game storage or the code that produced it. Expand a field to see the index calculation, read widths and pinned source lines.</p>
 <div class="metrics"><div><b>@sites@</b>read sites</div><div><b>@rel@</b>game.rel keys</div><div><b>@dol@</b>main.dol keys</div><div><b>@scratch@</b>Gecko scratch keys</div></div>

@@ -1,6 +1,8 @@
 key,expression,byte,header,line
 aBattingTeam_P1P2,g_GameLogic.teamBatting,0,include/game/match_setup/game_logic_types.h,123
 aFieldingTeam_P1P2,g_GameLogic.teamFielding,0,include/game/match_setup/game_logic_types.h,124
+aTeamIsCPU,g_GameLogic.teamIsCPU[0],0,include/game/match_setup/game_logic_types.h,182
+aCPULevel,g_GameLogic.AIDifficulty0Special3Weak[0],0,include/game/match_setup/game_logic_types.h,127
 aAway_Logo,g_GameLogic.logo[0].ID,0,include/game/match_setup/game_logic_types.h,129
 aHome_Logo,g_GameLogic.logo[1].ID,0,include/game/match_setup/game_logic_types.h,129
 aBattingOrderAndPosition_Away,g_GameLogic.battingOrderAndPositionMapping[0][1][1],0,include/game/match_setup/game_logic_types.h,130

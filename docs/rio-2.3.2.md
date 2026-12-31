@@ -63,16 +63,18 @@ The JSON includes a seven-phase window around the swap and aggregate counts for 
 
 ## Source inventory
 
-The [field atlas](fields.csv) and [read sites](reads.csv) cover Rio 2.3.1. The [2.3.2 tracker](https://github.com/ProjectRio/client/blob/d9ef8a4808b529c9a022634f98b6d472c1b6e4d3/Source/Core/Core/MSB_StatTracker.cpp#L2040-L2048) adds two reads in `initPlayerInfo`. The scanner found 168 declarations and 216 reads across 21 functions. All 166 previous addresses and 214 read expressions remain present. This comparison does not establish the decompiled member names for the two additions.
+The [fields](fields.csv) and [read sites](reads.csv) cover 168 declarations and 216 reads across 21 functions in Rio 2.3.2. Rio uses 147 of the fields. The two new reads in [initPlayerInfo](https://github.com/ProjectRio/client/blob/d9ef8a4808b529c9a022634f98b6d472c1b6e4d3/Source/Core/Core/MSB_StatTracker.cpp#L2039-L2048) use different indexes. Both fields are in the game module. The inventory checks each offset and width against the pinned PowerPC layout.
 
-| Key | Base | Read |
+| Key | Game member | How Rio chooses the value |
 | --- | --- | --- |
-| [aTeamIsCPU](https://github.com/ProjectRio/client/blob/d9ef8a4808b529c9a022634f98b6d472c1b6e4d3/Source/Core/Core/MSB_StatTracker.h#L581) | 0x80892ACA | Read one byte per team. |
-| [aCPULevel](https://github.com/ProjectRio/client/blob/d9ef8a4808b529c9a022634f98b6d472c1b6e4d3/Source/Core/Core/MSB_StatTracker.h#L582) | 0x808929A0 | For a CPU team, read a 32-bit value at offset 0 for away or 4 for home. |
+| [aTeamIsCPU](https://mssb.coltonjbradshaw.com/developer/dependency-explorer/#aTeamIsCPU) | [teamIsCPU](https://github.com/ProjectRio/mssb-dtk/blob/653c8512ef44a32147ca7622671e17da012cd668/include/game/match_setup/game_logic_types.h#L182) | Read one byte at 0x80892ACA plus the team number. |
+| [aCPULevel](https://mssb.coltonjbradshaw.com/developer/dependency-explorer/#aCPULevel) | [AIDifficulty0Special3Weak](https://github.com/ProjectRio/mssb-dtk/blob/653c8512ef44a32147ca7622671e17da012cd668/include/game/match_setup/game_logic_types.h#L127) | Only for a CPU team, read 32 bits at 0x808929A0 for away or 0x808929A4 for home. |
 
 Run `python3 -B tools/check_232.py /path/to/ProjectRio` against an unmodified checkout of `d9ef8a4808b529c9a022634f98b6d472c1b6e4d3`. The tool checks the tracker file hashes and compares the reads without relying on source line numbers.
 
 ## Replay setup
+
+[Run the portable control](../replay/README.md) to compare your computer with the Mac. This repeats the official stock run. The other configurations require the research builds. The nine original runs and the later verification runs use the same series B controller inputs.
 
 Use a fresh offline profile and the US GYQE01 game. Disable CPUThread. Select the Null renderer at 5×. Use identical menu and boot settings. The private client is required to repeat the modified reader runs.
 

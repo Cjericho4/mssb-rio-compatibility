@@ -10,7 +10,7 @@ import subprocess
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
-RIO = "e586078a193a04231593da7b647acd62728874c0"
+RIO = "d9ef8a4808b529c9a022634f98b6d472c1b6e4d3"
 GAME = "653c8512ef44a32147ca7622671e17da012cd668"
 GECKO = "56c8d024fff30ae8702157de286840ab47945555"
 DECOMP = f"https://github.com/ProjectRio/mssb-dtk/blob/{GAME}/"
@@ -35,6 +35,8 @@ INDEX = {
     "Static_Stats_Tables": "team × 9 + roster for star flag",
 }
 NOTES = {
+    "aTeamIsCPU": "Index by team number, even when team 0 is at home. Automatic fielding alone does not mark a team as CPU.",
+    "aCPULevel": "Only read for a CPU team. Index by side, with away first. Rio keeps the low byte of the 32-bit level.",
     "aFielder_Pos_X": "U8 centre test reads first byte only. Position logging reads all four bytes.",
     "aFielder_Pos_Y": "Action offset, distinct from pos.y. Review the published label.",
     "aPitcher_BatterOuts": "The decomp calls this holds. Position outs use a separate accumulator.",
@@ -193,6 +195,12 @@ def audit(core, game, gecko, dest, clang):
             indexing = "base + 4 + side × 80 + batting row × 8 (Away base)" if k == TABLE else "Home base + 4 + batting row × 8"
         if k in ("aAwayTeam_Score", "aHomeTeam_Score"):
             indexing = "total or byInning[i] at +2 × (i+1)"
+        if k == "aTeamIsCPU":
+            indexing = "base + team number (0 or 1)"
+            checks.append('_Static_assert(sizeof(g_GameLogic.teamIsCPU) == 2, "team flags");')
+        if k == "aCPULevel":
+            indexing = "base + side × 4 (away 0, home 1)"
+            checks.append('_Static_assert(sizeof(g_GameLogic.AIDifficulty0Special3Weak) == 8, "difficulty levels");')
         if not reads and typ != "calculated alias":
             indexing = "unused identifier"
         output.append(dict(key=k, status=typ, module=mod, declared=f"0x{addr:08X}", first=f"0x{actual:08X}",
