@@ -1,5 +1,7 @@
 # From a game event to a stat file
 
+See the [Rio 2.3.2 follow-up](rio-2.3.2.md) for the live swap, direct contact reader and two added CPU reads.
+
 [Overview](../README.md) · [Inside the game](in-game.md) · [External Mac tests](mac.md) · [Fields](fields.csv) · [Read sites](reads.csv) · [Test procedure](probe.md)
 
 ## Scope
