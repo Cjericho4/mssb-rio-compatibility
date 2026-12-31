@@ -1,5 +1,7 @@
 # Running the observer inside game.rel
 
+See the [Rio 2.3.2 follow-up](rio-2.3.2.md) for the live swap, direct contact reader and two added CPU reads.
+
 [Overview](../README.md) · [Measurements and pitch logs](../results/in-game.json) · [Field map](dependencies.md) · [Earlier external test](mac.md)
 
 **Decision for a mod author** — Keep the existing Rio tracker active. The game can report a pitch and its contact data directly from the REL. Use the paired roster slot and position for defense. Compare each stream before changing Rio's file format or retiring a Gecko code.

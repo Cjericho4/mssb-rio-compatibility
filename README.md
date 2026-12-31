@@ -2,6 +2,18 @@
 
 [Architecture](https://mssb.coltonjbradshaw.com/developer/) · [Interactive REL study](https://mssb.coltonjbradshaw.com/developer/stats-rel/) · [Search the dependencies](https://mssb.coltonjbradshaw.com/developer/dependency-explorer/)
 
+## Latest experiment · Rio 2.3.2
+
+**Can two DKs change places without losing credit?** In a three-inning offline game, home slot 0 pitched twice. Slot 2 took over for 25 pitches. Official Rio named the right pitcher but showed the old positions on the first HUD update after the swap. Refreshing the map before the HUD write raised agreement from 113/114 to **114/114**.
+
+**Can a REL replace the contact Gecko code?** In a separate pass through the same replay, the experimental client read all **12/12** contact triples from the loaded module. The original instruction stayed in place. The scratch words stayed zero. The corrected control and the direct reader produced identical normalized final reports and all 114 live updates. A control without either source matched 0/12.
+
+[Read the experiment](docs/rio-2.3.2.md) · [Inspect nine run summaries](results/rio-2.3.2.json) · [Review the reader contract](docs/contact-reader.md) · [Check the source delta](tools/check_232.py)
+
+These results cover a private research client on macOS. Official Rio still uses Gecko. This repository contains the public observer, test inputs and sanitized measurements. It excludes the modified client, game files, account data and raw reports. No online or Stream Helper compatibility claim follows from this test.
+
+## Earlier experiment · Rio 2.3.0
+
 Can Rio use events from a relocatable game module (REL) while it keeps its current tracker and JSON files? We tested an observer alongside the tracker in three pairs of offline games.
 
 **The observer preserved Rio’s output.** The original disc and the instrumented copy produced the same gameplay reports in each pair. In a deliberately reordered lineup, both runs assigned a defensive stat to the wrong DK. Home slot 2 threw 28 pitches. Rio credited slot 0 with 13 batters faced at pitcher. The [first pitch](docs/in-game.md#what-ran-on-the-mac) shows where the two reads diverge.
@@ -58,10 +70,10 @@ The two groups used the same fielding swap. **The row order caused the differenc
 
 This is a compatibility case for mods. Standard setup can [assign the same index to both fields](https://github.com/ProjectRio/mssb-dtk/blob/653c8512ef44a32147ca7622671e17da012cd668/src/main/frontend/mb_subfunc.c#L1374-L1385). A [debug roster loader](https://github.com/ProjectRio/mssb-dtk/blob/653c8512ef44a32147ca7622671e17da012cd668/src/game/match_setup/game_rel_entry.c#L196-L216) can assign them independently. The offline test intentionally supplied the second table. A standard exhibition menu has yet to produce it in these tests.
 
-## Smallest useful next change
+## Remaining checks
 
-1. Confirm which lineup formats can preserve a different batting order. If supported, test the paired read in Rio's existing field tracker. This part needs no new game module.
-2. Agree on a build-specific way to find a small record that survives module unload. Start with contact values and field assignments. Run both readers in parallel. Keep the existing output authoritative.
-3. Require offline agreement with the corrected tracker before a private two-computer trial. Keep original-game checks, stat submission rules, sync checks and PRSH's file contract intact.
+1. Determine whether normal lineup menus can produce the constructed row order. Check other modes and early exits.
+2. Test a real module unload, reload and reset. Reject incomplete reports explicitly. Agree on version negotiation before distributing a reader.
+3. Confirm private NetPlay synchronization, both Stream Helper outputs and the rules for online reporting with the developers. Keep the normal client and eligibility checks in place.
 
-**Status** — The official app ran both the original disc and a temporary modified image. The fixed-layout link uses the original module as input. A complete compiler rebuild remains unverified. PRSH and NetPlay remain untested for this build. The package excludes game files, compiled modules, profiles and raw reports.
+The fixed-layout link uses the original module as input. A full compiler rebuild remains unverified.

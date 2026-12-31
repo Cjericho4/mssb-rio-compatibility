@@ -1,0 +1,896 @@
+{
+  "official stock": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": false,
+    "scratch_always_zero": false,
+    "first_contact": [
+      13988,
+      11929,
+      132
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      }
+    ]
+  },
+  "official observer": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": false,
+    "scratch_always_zero": false,
+    "first_contact": [
+      13988,
+      11929,
+      132
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      }
+    ],
+    "correct_maps": 113,
+    "pitch_totals_verified": 18,
+    "native_slots_verified": 18,
+    "slot_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "observer_contacts_matched": 12,
+    "home_dk_pitches": [
+      2,
+      25
+    ],
+    "batters": {
+      "Away Roster 0": [
+        {
+          "P": 9
+        }
+      ],
+      "Away Roster 1": [
+        {
+          "SS": 9
+        }
+      ],
+      "Away Roster 2": [
+        {
+          "3B": 9
+        }
+      ],
+      "Home Roster 0": [
+        {
+          "P": 1,
+          "2B": 12
+        }
+      ],
+      "Home Roster 2": [
+        {
+          "P": 12,
+          "2B": 1
+        }
+      ]
+    }
+  },
+  "rebuilt stock": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": false,
+    "scratch_always_zero": false,
+    "first_contact": [
+      13988,
+      11929,
+      132
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      }
+    ]
+  },
+  "negative control": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": true,
+    "scratch_always_zero": true,
+    "first_contact": [
+      0,
+      0,
+      0
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      }
+    ],
+    "correct_maps": 113,
+    "pitch_totals_verified": 18,
+    "native_slots_verified": 18,
+    "slot_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "observer_contacts_matched": 0,
+    "home_dk_pitches": [
+      2,
+      25
+    ],
+    "batters": {
+      "Away Roster 0": [
+        {
+          "P": 9
+        }
+      ],
+      "Away Roster 1": [
+        {
+          "SS": 9
+        }
+      ],
+      "Away Roster 2": [
+        {
+          "3B": 9
+        }
+      ],
+      "Home Roster 0": [
+        {
+          "P": 1,
+          "2B": 12
+        }
+      ],
+      "Home Roster 2": [
+        {
+          "P": 12,
+          "2B": 1
+        }
+      ]
+    }
+  },
+  "scratch writer": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": true,
+    "scratch_always_zero": false,
+    "first_contact": [
+      13988,
+      11929,
+      132
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      }
+    ],
+    "correct_maps": 113,
+    "pitch_totals_verified": 18,
+    "native_slots_verified": 18,
+    "slot_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "observer_contacts_matched": 12,
+    "home_dk_pitches": [
+      2,
+      25
+    ],
+    "batters": {
+      "Away Roster 0": [
+        {
+          "P": 9
+        }
+      ],
+      "Away Roster 1": [
+        {
+          "SS": 9
+        }
+      ],
+      "Away Roster 2": [
+        {
+          "3B": 9
+        }
+      ],
+      "Home Roster 0": [
+        {
+          "P": 1,
+          "2B": 12
+        }
+      ],
+      "Home Roster 2": [
+        {
+          "P": 12,
+          "2B": 1
+        }
+      ]
+    }
+  },
+  "fielding fix": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": false,
+    "scratch_always_zero": false,
+    "first_contact": [
+      13988,
+      11929,
+      132
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      }
+    ],
+    "correct_maps": 114,
+    "pitch_totals_verified": 18,
+    "native_slots_verified": 18,
+    "slot_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "observer_contacts_matched": 12,
+    "home_dk_pitches": [
+      2,
+      25
+    ],
+    "batters": {
+      "Away Roster 0": [
+        {
+          "P": 9
+        }
+      ],
+      "Away Roster 1": [
+        {
+          "SS": 9
+        }
+      ],
+      "Away Roster 2": [
+        {
+          "3B": 9
+        }
+      ],
+      "Home Roster 0": [
+        {
+          "P": 1,
+          "2B": 12
+        }
+      ],
+      "Home Roster 2": [
+        {
+          "P": 12,
+          "2B": 1
+        }
+      ]
+    }
+  },
+  "direct reader": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": true,
+    "scratch_always_zero": true,
+    "first_contact": [
+      13988,
+      11929,
+      132
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      }
+    ],
+    "correct_maps": 114,
+    "pitch_totals_verified": 18,
+    "native_slots_verified": 18,
+    "slot_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "observer_contacts_matched": 12,
+    "home_dk_pitches": [
+      2,
+      25
+    ],
+    "batters": {
+      "Away Roster 0": [
+        {
+          "P": 9
+        }
+      ],
+      "Away Roster 1": [
+        {
+          "SS": 9
+        }
+      ],
+      "Away Roster 2": [
+        {
+          "3B": 9
+        }
+      ],
+      "Home Roster 0": [
+        {
+          "P": 1,
+          "2B": 12
+        }
+      ],
+      "Home Roster 2": [
+        {
+          "P": 12,
+          "2B": 1
+        }
+      ]
+    }
+  },
+  "reordered official": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": false,
+    "scratch_always_zero": false,
+    "first_contact": [
+      13988,
+      11929,
+      132
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 0,
+        "slot2": 3
+      }
+    ],
+    "correct_maps": 1,
+    "pitch_totals_verified": 18,
+    "native_slots_verified": 18,
+    "slot_order": [
+      2,
+      1,
+      0,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "observer_contacts_matched": 12,
+    "home_dk_pitches": [
+      2,
+      25
+    ],
+    "batters": {
+      "Away Roster 0": [
+        {
+          "3B": 9
+        }
+      ],
+      "Away Roster 1": [
+        {
+          "SS": 9
+        }
+      ],
+      "Away Roster 2": [
+        {
+          "P": 9
+        }
+      ],
+      "Home Roster 0": [
+        {
+          "P": 12,
+          "2B": 1
+        }
+      ],
+      "Home Roster 2": [
+        {
+          "P": 1,
+          "2B": 12
+        }
+      ]
+    }
+  },
+  "reordered corrected": {
+    "version": "2.3.2",
+    "pitches": 57,
+    "score": [
+      2,
+      0
+    ],
+    "contact_count": 12,
+    "updates": 114,
+    "sample_count_with_hook_checked": 24192,
+    "original_instruction": false,
+    "scratch_always_zero": false,
+    "first_contact": [
+      13988,
+      11929,
+      132
+    ],
+    "fielding": [
+      {
+        "Event Num": "0a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "0b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1a",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "1b",
+        "Pitcher Roster Loc": 0,
+        "slot0": 0,
+        "slot2": 3
+      },
+      {
+        "Event Num": "2a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "2b",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      },
+      {
+        "Event Num": "3a",
+        "Pitcher Roster Loc": 2,
+        "slot0": 3,
+        "slot2": 0
+      }
+    ],
+    "correct_maps": 114,
+    "pitch_totals_verified": 18,
+    "native_slots_verified": 18,
+    "slot_order": [
+      2,
+      1,
+      0,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "observer_contacts_matched": 12,
+    "home_dk_pitches": [
+      2,
+      25
+    ],
+    "batters": {
+      "Away Roster 0": [
+        {
+          "P": 9
+        }
+      ],
+      "Away Roster 1": [
+        {
+          "SS": 9
+        }
+      ],
+      "Away Roster 2": [
+        {
+          "3B": 9
+        }
+      ],
+      "Home Roster 0": [
+        {
+          "P": 1,
+          "2B": 12
+        }
+      ],
+      "Home Roster 2": [
+        {
+          "P": 12,
+          "2B": 1
+        }
+      ]
+    }
+  }
+}
