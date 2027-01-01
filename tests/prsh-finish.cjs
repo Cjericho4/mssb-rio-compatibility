@@ -4,7 +4,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { evaluate } = require("../tools/prsh_finish.cjs");
 
-const HOME_LEFT = { homeTeam: 1, left: 4, right: 3 };
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const zlib = require("node:zlib");
+const { spawnSync } = require("node:child_process");
+const { compare } = require("../tools/prsh_visual.cjs");
+
+const HOME_LEFT ={ homeTeam: 1, left: 4, right: 3 };
 const HOME_RIGHT = { homeTeam: 2, left: 3, right: 4 };
 const VERIFIED = { status: "VERIFIED", reason: "match", score: [3, 4] };
 
@@ -221,6 +228,206 @@ test("a late walk-off capture only verifies once the displayed score also settle
   board.score_right=1;
   assert.equal(evaluate(final,board,{...postgame,capturedBy:"manual"}).status,"REJECTED");
   assert.deepEqual(evaluate(final,board,postgame),{status:"VERIFIED",reason:"match",score:[0,1]});
+});
+
+function chunk(type, body = Buffer.alloc(0)) {
+  const size = Buffer.alloc(4);
+  const crc = Buffer.alloc(4);
+  const content = Buffer.concat([Buffer.from(type), body]);
+  size.writeUInt32BE(body.length);
+  crc.writeUInt32BE(zlib.crc32(content));
+  return Buffer.concat([size, content, crc]);
+}
+
+function pngParts(width, height, scanlines, colorType = 6) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = colorType;
+  return [
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", header),
+    chunk("IDAT", zlib.deflateSync(Buffer.from(scanlines.flat()))),
+    chunk("IEND"),
+  ];
+}
+
+const png = (...args) => Buffer.concat(pngParts(...args));
+
+test("the visual check compares decoded pixels for every PNG filter", () => {
+  const rows = [[10, 20, 30, 255, 40, 50, 60, 255], [11, 22, 33, 255, 44, 55, 66, 255]];
+  const plain = png(2, 2, rows.map((row) => [0, ...row]));
+  const encoded = [
+    [1, 11, 22, 33, 255, 33, 33, 33, 0],
+    [2, 1, 2, 3, 0, 4, 5, 6, 0],
+    [3, 6, 12, 18, 128, 19, 19, 20, 0],
+    [4, 1, 2, 3, 0, 4, 5, 6, 0],
+  ];
+  for (const second of encoded)
+    assert.equal(compare(plain, png(2, 2, [[0, ...rows[0]], second])).status, "MATCH", `filter ${second[0]}`);
+  const rgb = png(2, 2, rows.map((row) => [0, ...row.slice(0, 3), ...row.slice(4, 7)]), 2);
+  assert.equal(compare(plain, rgb).status, "MATCH");
+
+  const changed = png(2, 2, [[0, ...rows[0]], [0, ...rows[1].slice(0, 4), 45, 55, 66, 255]]);
+  const result = compare(plain, changed);
+  assert.equal(result.status, "DIFFERENT");
+  assert.equal(result.changedPixels, 1);
+  assert.deepEqual(result.changedArea, { left: 1, top: 1, width: 1, height: 1 });
+
+  for (const bad of [Buffer.alloc(0), Buffer.from("text"), plain.subarray(0, -12), png(2, 2, [[0]]), png(1, 1, [[0, 1, 2, 3, 4]])])
+    assert.equal(compare(plain, bad).status, "INCOMPLETE");
+});
+
+test("the visual check never matches corrupt, misordered or unsupported PNG data", () => {
+  const [signature, header, data, end] = pngParts(1, 1, [[0, 1, 2, 3, 255]]);
+  const file = (...chunks) => Buffer.concat([signature, ...chunks]);
+  const good = file(header, data, end);
+  const body = data.subarray(8, -4);
+  const split = [chunk("IDAT", body.subarray(0, 4)), chunk("IDAT", body.subarray(4))];
+  const text = chunk("tEXt", Buffer.from("Comment\0test"));
+  const gamma = chunk("gAMA", Buffer.from([0, 0, 0xb1, 0x8f]));
+  const animation = chunk("acTL", Buffer.from([0, 0, 0, 1, 0, 0, 0, 0]));
+  const withHeader = (at, value) => {
+    const changed = Buffer.from(header.subarray(8, -4));
+    changed[at] = value;
+    return file(chunk("IHDR", changed), data, end);
+  };
+  const corrupt = (at) => {
+    const changed = Buffer.from(good);
+    changed[at] ^= 1;
+    return changed;
+  };
+
+  assert.equal(compare(good, good).status, "MATCH");
+  assert.equal(compare(good, file(header, text, ...split, text, end)).status, "MATCH");
+  assert.equal(compare(file(header, gamma, data, end), file(header, gamma, data, end)).status, "MATCH");
+
+  for (const [name, bad] of Object.entries({
+    "header CRC": corrupt(8 + header.length - 1),
+    "data CRC": corrupt(8 + header.length + data.length - 1),
+    "end CRC": corrupt(good.length - 1),
+    "data byte": corrupt(8 + header.length + 10),
+    "chunk type": corrupt(8 + header.length + 4),
+    "bit depth": withHeader(8, 16),
+    "palette color": withHeader(9, 3),
+    "compression method": withHeader(10, 1),
+    "filter method": withHeader(11, 1),
+    interlace: withHeader(12, 1),
+    "short header": file(chunk("IHDR", Buffer.alloc(12)), data, end),
+    "missing header": file(data, end),
+    "late header": file(text, header, data, end),
+    "duplicate header": file(header, header, data, end),
+    "header after data": file(header, data, header, end),
+    "missing data": file(header, end),
+    "split data run": file(header, split[0], text, split[1], end),
+    "swapped data": file(header, split[1], split[0], end),
+    "extra compressed data": file(header, data, chunk("IDAT", Buffer.from([0])), end),
+    "missing end": file(header, data),
+    "end with content": file(header, data, chunk("IEND", Buffer.from([0]))),
+    "data after end": file(header, data, end, text),
+    "late color data": file(header, data, gamma, end),
+    palette: file(header, chunk("PLTE", Buffer.alloc(3)), data, end),
+    transparency: file(header, chunk("tRNS", Buffer.alloc(6)), data, end),
+    "animation control": file(header, animation, data, end),
+    "animation frame": file(header, chunk("fcTL", Buffer.alloc(26)), data, end),
+    "animation data": file(header, data, chunk("fdAT", Buffer.alloc(5)), end),
+    "unknown chunk": file(header, chunk("teSt"), data, end),
+    "different color data": file(header, gamma, data, end),
+  })) {
+    assert.equal(compare(good, bad).status, "INCOMPLETE", name);
+    assert.equal(compare(bad, good).status, "INCOMPLETE", name);
+  }
+
+  const [, rgbHeader, rgbData] = pngParts(1, 1, [[0, 1, 2, 3]], 2);
+  const rgb = file(rgbHeader, rgbData, end);
+  const transparent = file(rgbHeader, chunk("tRNS", Buffer.from([0, 1, 0, 2, 0, 3])), rgbData, end);
+  assert.equal(compare(good, rgb).status, "MATCH");
+  assert.equal(compare(rgb, transparent).status, "INCOMPLETE");
+  assert.equal(compare(transparent, transparent).status, "INCOMPLETE");
+});
+
+// The live result is a stand-in. tests/peers.cjs covers the real live check.
+test("the paired check needs live results, home sides and both finishes", (t) => {
+  const peers = require("../suite/runner/peers.cjs");
+  const pairPath = require.resolve("../tools/prsh_pair.cjs");
+  const verified = { endSlots: "VERIFIED", positions: "VERIFIED" };
+  let live;
+  t.mock.method(peers, "run", () => live);
+  delete require.cache[pairPath];
+  const { run, files } = require(pairPath);
+  t.after(() => delete require.cache[pairPath]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "private-pair-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const folders = ["private-a", "private-b"].map((name) => path.join(dir, name));
+
+  const attempt = (edit = () => {}) => {
+    live = { status: "VERIFIED", issues: [], machines: [{ prsh: { ...verified } }, { prsh: { ...verified } }] };
+    const text = {};
+    for (const folder of folders) {
+      fs.rmSync(folder, { recursive: true, force: true });
+      fs.mkdirSync(folder);
+      const { final, board, postgame } = snapshots(HOME_LEFT);
+      board.player = { 1: { rioName: "Private Name" } };
+      text[folder] = {
+        final: JSON.stringify({ ...final, "Home Player": "Private Name" }),
+        board: '{"board":{"home_team":1}}\r\n{"board":{"home_team":1}}\r\n',
+        score: JSON.stringify(board),
+        postgame: JSON.stringify({ ...postgame, file: "/home/Private Name" }),
+      };
+    }
+    edit(text[folders[1]], live);
+    for (const folder of folders)
+      for (const [name, value] of Object.entries(text[folder]))
+        fs.writeFileSync(path.join(folder, files[name]), value);
+    const result = run(["plan.json", ...folders]);
+    assert.doesNotMatch(JSON.stringify(result), /private-|Private Name|1715004|1a2b3c/);
+    return result;
+  };
+
+  assert.equal(attempt().status, "VERIFIED");
+  for (const [edit, status, issue] of [
+    [(_, l) => (l.machines = []), "INCOMPLETE", /Machine 1 PRSH · Missing live phase results/],
+    [(_, l) => delete l.machines[1].prsh.endSlots, "INCOMPLETE", /Machine 2 PRSH · Missing live phase results/],
+    [(_, l) => (l.machines[1].prsh.positions = "INCOMPLETE"), "INCOMPLETE", /Missing live phase results/],
+    [(f) => (f.board = '{"board":{"home_team":1}}\n{"board":{}}\n'), "INCOMPLETE", /Machine 2 PRSH · Missing home side/],
+    [(f) => delete f.board, "INCOMPLETE", /board\.jsonl · Missing/],
+    [(f) => (f.board = "Private Name"), "STOP", /board\.jsonl · Unreadable/],
+    [(f) => delete f.final, "INCOMPLETE", /Could not compare the final score/],
+    [(f) => delete f.score, "INCOMPLETE", /score\.json · Missing/],
+    [(f) => delete f.postgame, "INCOMPLETE", /postgame\.json · Missing/],
+    [(f) => (f.score = ""), "INCOMPLETE", /score\.json · Missing/],
+    [(f) => (f.score = '{"title":"Private Name"'), "STOP", /score\.json · Unreadable/],
+    [(f) => (f.postgame = '["Private Name"]'), "STOP", /postgame-present/],
+  ]) {
+    const result = attempt(edit);
+    assert.equal(result.status, status, String(edit));
+    assert.match(result.issues.join(","), issue, String(edit));
+    assert.equal(result.score, undefined);
+  }
+});
+
+test("the visual CLI writes a private side-by-side page without replacing one", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "prsh-visual-test-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const [baseline, current, out] = ["private-a.png", "private-b.png", "review.html"].map((name) => path.join(dir, name));
+  fs.writeFileSync(baseline, png(1, 1, [[0, 1, 2, 3, 255]]));
+  fs.writeFileSync(current, png(1, 1, [[0, 1, 2, 4, 255]]));
+  const cli = (...args) =>
+    spawnSync(process.execPath, [require.resolve("../tools/prsh_visual.cjs"), ...args], { encoding: "utf8" });
+  const args = ["--baseline", baseline, "--current", current];
+
+  const first = cli(...args, "--out", out);
+  assert.equal(first.status, 1, first.stderr);
+  const html = fs.readFileSync(out, "utf8");
+  assert.equal(html.match(/data:image\/png;base64,/g).length, 4);
+  assert.doesNotMatch(first.stdout + html, /private-/);
+  assert.equal(cli(...args, "--out", out).status, 2);
+  assert.equal(fs.readFileSync(out, "utf8"), html);
+  assert.equal(cli("--baseline", baseline, "--current", baseline).status, 2);
+  assert.equal(cli("--baseline", baseline).status, 2);
+  fs.copyFileSync(baseline, current);
+  assert.equal(cli(...args).status, 0);
 });
 
 test("the board and capture each identify their own home side", () => {

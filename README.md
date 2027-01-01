@@ -18,7 +18,9 @@ NetPlay, Stream Helper and OBS require separate tests.
 
 [Open the gameplay test guide](suite/README.md). Choose one or more plays for each half. Print the instructions or save a plan for both operators. Check the two Rio reports and the Stream Helper feeds locally.
 
-[Check the controller connection](docs/attach-pad.md). Run the Mac check offline before you try the experimental paired controls. Keep the two-player result separate from a local practice game.
+[Try a single, home run and hit by pitch](docs/plate-experiments.md). These optional offline attempts are experimental. The runner checks the actual outcome of each pitch.
+
+[Check the controller connection](docs/attach-pad.md). Run the Mac check offline before you try the experimental paired controls. Use [first-pitch synchronization](docs/pad-sync.md) to compare the two monitors. Keep the two-player result separate from a local practice game.
 
 [Verify the Stream Helper finish](docs/prsh-finish.md). Match the settled board and automatic box score to the decoded report. Keep the last live pitch separate.
 

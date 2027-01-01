@@ -2,6 +2,7 @@
 
 const fs=require("node:fs");
 const path=require("node:path");
+const vm=require("node:vm");
 const {createHash,randomUUID}=require("node:crypto");
 const {isDeepStrictEqual:equal,parseArgs}=require("node:util");
 const {setTimeout:sleep}=require("node:timers/promises");
@@ -15,6 +16,7 @@ const roots=["config-dir","game-settings-dir","rosters-dir"];
 const roles=["away","home"];
 const rosterNames=["Practice Away.json","Practice Home.json"];
 const revision="GYQE01r0.ini";
+const sourceDigest="2077e291fa01f5ba423cf958f9db27e563f1f9c4faf5aa74fef1d82a8baa79c3";
 const limit=16*1024*1024;
 const stamp=s=>s && [s.dev,s.ino,s.mtimeNs,s.ctimeNs,s.size].join("/");
 const identity=s=>[s.dev,s.ino].join("/");
@@ -293,7 +295,26 @@ function finalGame(dir,id,since) {
   }
 }
 
+const planFor=(o,kit)=>kit.planBytes ?? readStable(path.resolve(o.plan ?? ""),512*1024)?.bytes;
+
+function pairReceipt(o,kit) {
+  const dir=o["rosters-dir"];
+  check(roles.includes(o.side),"Select away or home.");
+  check(typeof dir==="string" && path.basename(dir)==="Rosters","Select the exact absolute Rio Rosters directory.");
+  return {format:"rio-pad-pair-v1",side:o.side,planHash:kit.planHash,rosters:kit.rosters(directory(dir)),runtime:kit.runtime};
+}
+
+function checkPair(o,kit) {
+  const local=pairReceipt(o,kit), peer=companion(path.resolve(o.peer ?? "")), keys=Object.keys(local);
+  check(only(peer,keys) && peer.format===local.format,"Expected an unedited pair receipt from the other computer.");
+  check(peer.side===roles[1-roles.indexOf(local.side)],"Both computers need opposite sides. Use the other computer's receipt.");
+  const different=keys.filter(key=>key!=="side" && !equal(peer[key],local[key]));
+  check(!different.length,"The other computer has a different "+different.join(", ")+". Use the same source revision and original rosters.");
+  return {scope:"Matching source, plan, rosters and opposite sides only",side:local.side,runtime:local.runtime};
+}
+
 async function monitor(o,kit) {
+  if (kit.runtime) checkPair(o,kit);
   check(path.isAbsolute(o.hud ?? "") && path.basename(o.hud)==="decoded.hud.json" &&
     path.basename(path.dirname(o.hud))==="HudFiles","Select the exact Rio decoded HUD path.");
   check(path.isAbsolute(o["stats-dir"] ?? "") && path.basename(o["stats-dir"])==="MarioSuperstarBaseball" &&
@@ -303,9 +324,9 @@ async function monitor(o,kit) {
   const baseline=stat(hud);
   check(!baseline || baseline.isFile(),"Expected a regular Rio HUD file.");
   const out=output(o.out,[path.dirname(hud),path.dirname(stats)]);
-  const bytes=readStable(path.resolve(o.plan ?? ""),512*1024);
+  const bytes=planFor(o,kit);
   check(bytes,"Choose the original nine-play plan.");
-  const pad=new kit.LocalPad(o.side,bytes.bytes);
+  const pad=new kit.LocalPad(o.side,bytes);
   const dsu=await kit.open(1);
   const file=name=>path.join(out,name);
   const since=BigInt(Date.now())*1000000n;
@@ -432,9 +453,9 @@ function boardSample(board,event,field,isStart,phase) {
 
 function projectBoard(o,kit) {
   const dir=directory(o.run);
-  const plan=readStable(path.resolve(o.plan),512*1024);
-  check(plan && sha(plan.bytes)===kit.planHash,"Use the original nine-play plan.");
-  const script=kit.compile(JSON.parse(plan.bytes.toString("utf8"))).script.map(half=>half.map(step=>step.id));
+  const plan=planFor(o,kit);
+  check(plan && sha(plan)===kit.planHash,"Use the original nine-play plan.");
+  const script=kit.compile(JSON.parse(plan.toString("utf8"))).script.map(half=>half.map(step=>step.id));
   const opening=companion(path.join(dir,"opening.json"));
   const peer=companion(path.join(dir,"peer.json"));
   const review=evidence(path.join(dir,"review.json"));
@@ -514,25 +535,100 @@ function verifyKit(root) {
   return files;
 }
 
-function kitAt(dir) {
-  const load=name=>require(path.join(dir,"runner",name+".cjs"));
-  return {...load("netplay-pad"),...load("dsu"),...load("netplay-preflight"),...load("play"),
-    ...load("plan"),...load("peer-hud"),...require(path.join(dir,"engine.js"))};
+function kitFrom(load) {
+  const runner=name=>load("runner/"+name+".cjs");
+  return {...runner("netplay-pad"),...runner("dsu"),...runner("netplay-preflight"),...runner("play"),
+    ...runner("plan"),...runner("peer-hud"),...load("engine.js")};
+}
+
+const kitAt=dir=>kitFrom(name=>require(path.join(dir,name)));
+
+// Git can check out text with Windows line endings. Hash and run the same LF text on every computer.
+function sourceText(file) {
+  check(stat(file)?.isFile() && fs.realpathSync(file)===file,"A source file is missing or is a link. Use a clean checkout.");
+  const data=readStable(file);
+  check(data,"A source file changed while it was read. Try again.");
+  const raw=data.bytes.toString("utf8"), text=raw.replaceAll("\r\n","\n");
+  check(Buffer.from(raw).equals(data.bytes) && !text.includes("\r"),"A source file has unexpected bytes. Use a clean checkout.");
+  return text;
+}
+
+function sourcePins(base) {
+  const root=directory(path.resolve(base));
+  const text=sourceText(path.join(root,"tools","attach_pad.sha256"));
+  return {text,suite:path.join(root,"suite"),pins:text.trimEnd().split("\n").map(line=>[line.slice(66),line.slice(0,64)])};
+}
+
+function verifySource(base=path.join(__dirname,"..")) {
+  const {text,suite,pins}=sourcePins(base);
+  check(sha(text)===sourceDigest,"The source manifest does not match this companion. Use a clean checkout.");
+  const files=new Map();
+  for (const [name,hash] of pins) {
+    const source=sourceText(path.join(suite,name));
+    check(sha(source)===hash,"A pinned source file has changed: "+name+". Use a clean checkout.");
+    files.set(name,source);
+  }
+  return {files,suite};
+}
+
+// Run the verified text itself. Reading the files again could run code that changed after the check.
+function sourceKit(base) {
+  const {files,suite}=verifySource(base);
+  const loaded=new Map();
+  const load=name=>{
+    if (loaded.has(name)) return loaded.get(name).exports;
+    check(files.has(name),"Source code asked for an unpinned file: "+name+".");
+    const module={exports:{}}, filename=path.join(suite,name);
+    loaded.set(name,module);
+    const need=id=>id.startsWith("node:") ? require(id) : load(path.posix.join(path.posix.dirname(name),id));
+    vm.compileFunction(files.get(name),["exports","require","module","__filename","__dirname"],{filename})
+      .call(module.exports,module.exports,need,module,filename,path.dirname(filename));
+    return module.exports;
+  };
+  return {...kitFrom(load),...load("runner/live-evidence.cjs"),planBytes:Buffer.from(files.get("plans/nine-plays.json")),
+    runtime:sha(sourceDigest+"\n"+sha(sourceText(fs.realpathSync(__filename))))};
+}
+
+function printPins() {
+  const {suite,pins}=sourcePins(path.join(__dirname,".."));
+  const text=pins.map(([name])=>sha(sourceText(path.join(suite,name)))+"  "+name+"\n").join("");
+  process.stdout.write(text);
+  console.error("sourceDigest",sha(text));
 }
 
 async function main(args) {
   const [command,...rest]=args;
+  const source=rest.includes("--source");
   const usage={
     preflight:roots,setup:[...roots,"out"],cleanup:[...roots,"out","confirm"],
-    monitor:["side","plan","hud","stats-dir","out"],"project-board":["run","plan","board","out"]
+    ...(source ? {
+      receipt:["side","rosters-dir","out"],pair:["side","rosters-dir","peer"],pins:[],
+      monitor:["side","rosters-dir","peer","hud","stats-dir","out"],"project-board":["run","board","out"]
+    } : {monitor:["side","plan","hud","stats-dir","out"],"project-board":["run","plan","board","out"]})
   };
-  check(Object.hasOwn(usage,command),"Use preflight, setup, monitor, project-board or cleanup from the kit root.");
-  const {values:o}=parseArgs({args:rest,options:Object.fromEntries(usage[command].map(key=>[key,{type:key==="confirm"?"boolean":"string"}]))});
+  check(Object.hasOwn(usage,command),source ?
+    "Use preflight, setup, receipt, pair, monitor, project-board, cleanup or pins with --source." :
+    "Use preflight, setup, monitor, project-board or cleanup from the kit root. Add --source for a repository checkout.");
+  const {values:o}=parseArgs({args:rest.filter(arg=>arg!=="--source"),
+    options:Object.fromEntries(usage[command].map(key=>[key,{type:key==="confirm"?"boolean":"string"}]))});
   check(usage[command].every(key=>o[key]),"Supply every option documented for the selected command.");
-  if (command==="preflight") return console.log(json(preflight(controllerRoots(o))).trimEnd());
+  if (command==="pins") return printPins();
+  if (command==="preflight") {
+    if (source) verifySource();
+    return console.log(json(preflight(controllerRoots(o))).trimEnd());
+  }
   if (command==="cleanup") return console.log(json(cleanup(o)).trimEnd());
-  if (command==="monitor" || command==="setup") verifyKit(process.cwd());
-  const kit=kitAt(process.cwd());
+  if (!source && (command==="monitor" || command==="setup")) verifyKit(process.cwd());
+  const kit=source ? sourceKit() : kitAt(process.cwd());
+  if (command==="receipt") {
+    const receipt=pairReceipt(o,kit);
+    check(path.isAbsolute(o.out),"Supply an absolute new receipt file.");
+    const file=path.join(directory(path.dirname(o.out)),path.basename(o.out));
+    check(!pathUnder(directory(o["rosters-dir"]),file),"Keep the receipt outside the Rosters directory.");
+    fresh(file,json(receipt));
+    return console.log(json(receipt).trimEnd());
+  }
+  if (command==="pair") return console.log(json(checkPair(o,kit)).trimEnd());
   if (command==="setup") return console.log(json(install(o,kit)).trimEnd());
   if (command==="project-board") return console.log(json(projectBoard(o,kit)).trimEnd());
   const status=await monitor(o,kit);
@@ -546,4 +642,4 @@ if (require.main===module) main(process.argv.slice(2)).catch(error=>{
   process.exitCode=2;
 });
 
-module.exports={verifyKit,controllerRoots,preflight,install,cleanup,gameData,newHud,finalGame,launchArgs,monitor,projectBoard};
+module.exports={verifyKit,verifySource,sourceKit,pairReceipt,checkPair,controllerRoots,preflight,install,cleanup,gameData,newHud,finalGame,launchArgs,monitor,projectBoard};

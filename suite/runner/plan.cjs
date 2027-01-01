@@ -3,10 +3,13 @@
 const {halves, allow, audit, find, group, index} = require("../engine.js");
 const {isDeepStrictEqual:equal} = require("node:util");
 const supported = new Set(["take","looking","miss","swing-k","scoreless","slap","charge","bunt","ball","walk","forced-run","foul"]);
+// Controller input for each unqualified play. The input never counts as proof of the result.
+const experimentalInputs = {single:"charge",homer:"charge",hbp:"inside"};
+const experimental = new Set(Object.keys(experimentalInputs));
 const sides = ["Away","Home"];
 const requireThat = (condition, message) => { if (!condition) throw Error(message); };
 
-function compile(input) {
+function compile(input,{experimental:optIn=false}={}) {
   const multi = input?.format === "mssb-three-innings-v2";
   requireThat((multi || input?.format === "mssb-three-innings-v1") && input.innings === 3 &&
     Array.isArray(input.halves) && input.halves.length === 6, "Open a saved three-inning plan (v1 or v2).");
@@ -25,7 +28,9 @@ function compile(input) {
       requireThat(typeof id === "string" && allow(id,i), "Invalid play at " + position);
       if (step.script && step.script.id !== id) throw Error("Conflicting script ID at " + position);
       const play = position + " · " + index.get(id).title;
-      if (!supported.has(id)) blocked.push(play + " has no controller script.");
+      if (experimental.has(id)) {
+        if (!optIn) blocked.push(play + " is experimental. Use runner/play.cjs with --experimental.");
+      } else if (!supported.has(id)) blocked.push(play + " has no controller script.");
       if (step.target) blocked.push(play + " requires another fixture for targeted players.");
       if (id === "scoreless" && steps.length !== 1) blocked.push(play + " needs its own half.");
       return {id,half:i,step:n+1};
@@ -53,9 +58,11 @@ function fixture(hud) {
 }
 
 function checkStart(id,e) {
-  if (["take","slap","ball","walk","forced-run"].includes(id) && (e.Balls || e.Strikes)) return "Expected a fresh count";
+  if ((experimental.has(id) || ["take","slap","ball","walk","forced-run"].includes(id)) && (e.Balls || e.Strikes))
+    return "Expected a fresh count";
   if (id === "miss" && e.Strikes) return "Expected zero strikes";
-  if (["walk","scoreless","bunt","looking","forced-run","foul"].includes(id) && bases(e)) return "Expected empty bases";
+  if ((experimental.has(id) || ["walk","scoreless","bunt","looking","forced-run","foul"].includes(id)) && bases(e))
+    return "Expected empty bases";
   if (id === "scoreless" && (e.Outs || e.Strikes || e.Balls)) return "Expected a fresh half";
   return "";
 }
@@ -65,6 +72,7 @@ function motion(id,e) {
   if (id === "walk" || id === "forced-run") return "ball";
   if (id === "foul") return e.Strikes === 2 ? "foul" : "take";
   if (["looking","scoreless"].includes(id)) return "take";
+  if (experimental.has(id)) return experimentalInputs[id];
   return id || "take";
 }
 function complete(id,e,start) {
@@ -230,18 +238,22 @@ class Session {
     const firstInvalid = invalid.indexOf(true);
     const observations = this.steps.flat().map(step => {
       const {id,half,start,end} = step;
-      const record = {id,half:halves[half],step:step.step};
+      const trial = experimental.has(id);
+      const record = {id,half:halves[half],step:step.step,
+        ...(trial ? {experimental:true,inputIntent:experimentalInputs[id]} : {})};
       if (end === undefined || step.blocked)
         return {...record,status:"UNTESTED",reason:step.blocked || "Half ended before the requested play"};
       const e = report.Events[end];
       const segment = report.Events.slice(start,end+1);
+      const next = report.Events[end+1];
       const hit = !invalid.slice(start,end+1).some(Boolean) && find(report,id,half).includes(end) &&
-        checkPlay(id,segment,report.Events[end+1]);
+        checkPlay(id,segment,next);
       return {...record,fromPitch:start+1,toPitch:end+1,batter:e["Batter Roster Loc"],pitcher:e["Pitcher Roster Loc"],
         swing:e.Pitch["Type of Swing"],result:plate(e),contact:Boolean(e.Pitch.Contact),
         charge:e.Pitch.Contact?.["Charge Power Up"],outs:e["Num Outs During Play"],rbi:e.RBI,
         countBefore:[e.Balls,e.Strikes],basesBefore:runnerSlots(e),
-        ...(id==="forced-run" ? {scorer:e["Runner 3B"]?.["Runner Roster Loc"],basesAfter:runnerSlots(report.Events[end+1] || {})} : {}),
+        ...(id==="forced-run" ? {scorer:e["Runner 3B"]?.["Runner Roster Loc"],basesAfter:runnerSlots(next || {})} : {}),
+        ...(trial ? {basesAfter:next ? runnerSlots(next) : null,scoreBefore:scores(e),scoreAfter:next ? scores(next) : null} : {}),
         status:hit?"VERIFIED":"NOT_OBSERVED",
         expected:index.get(id).expect};
     });
@@ -256,6 +268,7 @@ class Session {
 const take = e => !e.Pitch.Contact && e.Pitch["Type of Swing"] === "None";
 const called = e => take(e) && e.Pitch["In Strikezone"] === 1;
 const hits = ["Single","Double","Triple","HR"];
+const scores = e => sides.map(team=>e[team+" Score"]);
 const scored = e => runners(e).filter(r=>r?.["Out Type"]==="None" && r["Runner Result Base"]===4).length;
 
 function validRunners(e,next) {
@@ -333,7 +346,24 @@ function checkWalkSequence(id,events,next) {
   });
 }
 
+// The next pitch must show the result, so a game-ending homer stays unverified.
+function checkExperiment(id,events,next) {
+  const [e] = events;
+  if (events.length !== 1 || !next || group(next) !== group(e) || e.Balls || e.Strikes || bases(e) ||
+      e["Num Outs During Play"] !== 0 || next.Outs !== e.Outs || next.Balls || next.Strikes) return false;
+  const slot = e["Batter Roster Loc"], batter = e["Runner Batter"], run = Number(id === "homer");
+  if (next["Batter Roster Loc"] !== (slot+1)%9 || batter["Runner Roster Loc"] !== slot ||
+      batter["Out Type"] !== "None" || batter["Runner Result Base"] !== (run ? 4 : 1) || e.RBI !== run ||
+      !equal(runnerSlots(next),run ? [null,null,null] : [slot,null,null]) ||
+      !equal(scores(next),scores(e).map((score,side)=>score + (side === e["Half Inning"] ? run : 0)))) return false;
+  if (id === "hbp") return take(e) && e.Pitch["In Strikezone"] === 0 && plate(e) === "Walk (HBP)";
+  const power = e.Pitch.Contact?.["Charge Power Up"];
+  return e.Pitch["Type of Swing"] === "Charge" && Number.isFinite(power) && power > 0 &&
+    plate(e) === (run ? "HR" : "Single");
+}
+
 function checkPlay(id,events,next) {
+  if (experimental.has(id)) return checkExperiment(id,events,next);
   const last = events.at(-1);
   const p = last.Pitch;
   const credited = next && group(next) === group(last) ?
@@ -358,4 +388,4 @@ function checkPlay(id,events,next) {
   return id === "charge" && Number.isFinite(p.Contact?.["Charge Power Up"]) && p.Contact["Charge Power Up"] > 0;
 }
 
-module.exports = {compile,Session,supported,players,checkWalkSequence};
+module.exports = {compile,Session,supported,experimental,players,checkWalkSequence,checkExperiment};

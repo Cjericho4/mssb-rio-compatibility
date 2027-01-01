@@ -10,6 +10,9 @@ const {fixture,feed} = require("./suite.cjs");
 const {plans,readPlan,session} = require("../suite/watch.cjs");
 const {project,slots} = require("../suite/runner/peer-hud.cjs");
 const {run} = require("../suite/runner/peers.cjs");
+const {createHash} = require("node:crypto");
+const {run:runPair,files:pairFiles,projectFinish,projectedFiles} = require("../tools/prsh_pair.cjs");
+const {gameData} = require("../tools/attach_pad.cjs");
 const plan = require.resolve("../suite/calibration.json");
 const ids = plans(plan);
 const positions = ["P","C","2B","1B","3B","SS","LF","CF","RF"];
@@ -235,6 +238,256 @@ test("swapped display sides retain home and away scores and position ownership",
   assert.equal(run(save(t,sample(),two)).status,"VERIFIED");
   two.log[2].board.home_team=2;
   assert.equal(run(save(t,sample(),two)).status,"STOP");
+});
+
+function finish(s,homeTeam=2) {
+  const sides=homeTeam===1?[1,0]:[0,1], totals=[s.r["Away Score"],s.r["Home Score"]];
+  const gameId=BigInt("0x"+s.r.GameID).toString();
+  const player=Object.fromEntries(sides.map((team,i)=>[i+1,{character:slots.slice(team*9,team*9+9)
+    .map(slot=>({name:"private "+s.r["Character Game Stats"][slot].CharID}))}]));
+  return {...s,
+    score:{game_id:gameId,home_team:homeTeam,game_over:true,half_inning:"Final",
+      score_left:totals[sides[0]],score_right:totals[sides[1]],player},
+    postgame:{present:true,gameId,capturedBy:"auto",meta:{wasQuit:false,homeSide:homeTeam},
+      player:{1:{score:totals[sides[0]]},2:{score:totals[sides[1]]}}}};
+}
+
+function savePair(t,...machines) {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"prsh-pair-test-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  return [plan,...machines.map((m,i)=>{
+    const folder=path.join(dir,String(i));
+    fs.mkdirSync(folder);
+    const lines=rows=>rows.map(row=>JSON.stringify(row)).join("\n");
+    for (const [name,text] of [["final",JSON.stringify(m.r)],["board",lines(m.log)],["hud",lines(m.hud)],
+      ["score",JSON.stringify(m.score)],["postgame",JSON.stringify(m.postgame)]])
+      if (text!==undefined) fs.writeFileSync(path.join(folder,pairFiles[name]),text);
+    return folder;
+  })];
+}
+
+test("the paired check joins live phases to both final scores on opposite display sides",t=>{
+  const args=savePair(t,finish(sample()),finish(sample(),1));
+  const cli=spawnSync(process.execPath,[require.resolve("../tools/prsh_pair.cjs"),...args],{encoding:"utf8"});
+  assert.equal(cli.status,0,cli.stdout+cli.stderr);
+  const result=JSON.parse(cli.stdout);
+  assert.equal(result.status,"VERIFIED");
+  assert.deepEqual(result.score,[1,0]);
+  for (const machine of result.machines) {
+    assert.equal(machine.live.prsh.matchedMaps,110);
+    assert.equal(machine.finish.status,"VERIFIED");
+    assert.equal(machine.finalRoster,"MATCHED");
+  }
+  assert.match(result.notChecked.join(","),/identical characters.*OBS/);
+  assert.doesNotMatch(cli.stdout,/private|"188"|"BC"/);
+});
+
+test("the paired check never verifies missing, stale or mixed evidence on either computer",t=>{
+  const other=m=>{ m.r.GameID="DD"; for (const row of [...m.log,...m.hud]) row["GameID" in row?"GameID":"game"]="DD"; };
+  for (const [edit,status,issue] of [
+    [m=>delete m.score,"INCOMPLETE",/score\.json · Missing/],
+    [m=>delete m.postgame,"INCOMPLETE",/postgame\.json · Missing/],
+    [m=>m.score=null,"INCOMPLETE",/board-game-id/],
+    [m=>m.log.pop(),"INCOMPLETE",/Missing board phases/],
+    [m=>m.log.at(-1).board=null,"INCOMPLETE",/Missing end slots/],
+    [m=>m.hud.pop(),"INCOMPLETE",/Missing decoded HUD phases/],
+    [m=>{m.score.game_over=false;m.score.half_inning="Bottom";},"INCOMPLETE",/board-game-over/],
+    [m=>m.postgame.gameId="189","INCOMPLETE",/postgame-game-id/],
+    [m=>m.score.game_id="189","STOP",/board-game-id/],
+    [m=>m.score.home_team=1,"STOP",/board-score/],
+    [m=>m.score.score_left=0,"STOP",/board-score/],
+    [m=>m.postgame.meta.homeSide=1,"STOP",/postgame-score/],
+    [m=>m.postgame.capturedBy="manual","STOP",/postgame-source/],
+    [m=>m.log[3].game="DD","STOP",/Wrong game/],
+    [m=>{other(m);Object.assign(m,finish(m));},"STOP",/Game IDs differ/]
+  ]) for (const index of [0,1]) {
+    const machines=[finish(sample()),finish(sample())];
+    edit(machines[index]);
+    const result=runPair(savePair(t,...machines));
+    assert.equal(result.status,status,String(edit)+JSON.stringify(result.issues));
+    assert.match(result.issues.join(","),issue,String(edit));
+    assert.equal(result.score,undefined);
+  }
+  assert.equal(runPair([]).status,"INCOMPLETE");
+  const args=savePair(t,finish(sample()),finish(sample()));
+  assert.equal(runPair([args[0],args[1],args[1]]).status,"STOP");
+  fs.rmSync(path.join(args[2],pairFiles.score));
+  fs.linkSync(path.join(args[1],pairFiles.score),path.join(args[2],pairFiles.score));
+  assert.match(runPair(args).issues.join(","),/Machine 2 score\.json · Reused evidence file/);
+});
+
+test("the paired check finds duplicate runner slots and observable roster swaps",t=>{
+  const recast=()=>{
+    const s=JSON.parse(JSON.stringify(sample()));
+    const roster=slots[0];
+    s.r["Character Game Stats"][roster].CharID="Recast";
+    for (const row of [...s.r.Events,...s.hud]) {
+      if (row[roster]) row[roster].CharID="Recast";
+      for (const key of ["Runner Batter","Runner 1B","Runner 2B","Runner 3B"])
+        if (!row["Half Inning"] && row[key]?.["Runner Roster Loc"]===0) row[key]["Runner Char Id"]="Recast";
+      if (row.Pitch && row["Half Inning"] && row["Pitcher Roster Loc"]===0) row.Pitch["Pitcher Char Id"]="Recast";
+    }
+    return finish(s);
+  };
+  const check=edit=>{
+    const two=recast();
+    edit(two);
+    return runPair(savePair(t,recast(),two));
+  };
+  assert.equal(check(()=>{}).status,"VERIFIED");
+  const runner=check(m=>{
+    m.r.Events[1]["Runner 1B"]={...m.r.Events[1]["Runner Batter"],"Runner Initial Base":1};
+  });
+  assert.equal(runner.status,"STOP");
+  assert.match(runner.issues.join(","),/Runner slots differ/);
+
+  const swap=(a,b)=>m=>{
+    const rows=m.score.player[1].character;
+    [rows[a],rows[b]]=[rows[b],rows[a]];
+  };
+  const swapped=check(swap(0,1));
+  assert.equal(swapped.status,"STOP");
+  assert.match(swapped.issues.join(","),/rosters differ at Away Roster 0/);
+  const both=[recast(),recast()];
+  both.forEach(swap(0,1));
+  assert.match(runPair(savePair(t,...both)).issues.join(","),/Identical characters have different names/);
+  const identical=check(swap(1,2));
+  assert.equal(identical.status,"VERIFIED");
+  assert.match(identical.notChecked.join(","),/Swapped rows for identical characters/);
+
+  const hidden=check(m=>delete m.score.player);
+  assert.equal(hidden.status,"VERIFIED");
+  assert.equal(hidden.machines[1].finalRoster,"NOT_OBSERVED");
+  assert.notEqual(hidden.machines[0].finalRoster,"MATCHED");
+});
+
+const sha=text=>createHash("sha256").update(text).digest("hex");
+const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
+const writeJson=(file,value)=>fs.writeFileSync(file,JSON.stringify(value));
+
+function saveProjected(t,...machines) {
+  const local=savePair(t,...machines);
+  const shared=local.slice(1).map((source,i)=>{
+    const folder=path.join(path.dirname(source),"shared-"+i), {r,log,hud}=machines[i], id=sha(r.GameID);
+    fs.mkdirSync(folder);
+    const at=name=>path.join(folder,projectedFiles[name]);
+    const lines=rows=>rows.map(row=>JSON.stringify(row)).join("\n");
+    writeJson(at("final"),{...gameData(Buffer.from(JSON.stringify(r))),GameID:id});
+    fs.writeFileSync(at("board"),lines(log.map(row=>({...row,game:id}))));
+    fs.writeFileSync(at("hud"),lines(hud.map(row=>({...row,GameID:id}))));
+    return folder;
+  });
+  const inputs=i=>[...["final","score","postgame"].map(name=>path.join(local[i+1],pairFiles[name])),shared[i]];
+  return {shared,inputs,pair:["--projected",plan,...shared],
+    receipt:i=>path.join(shared[i],projectedFiles.finish),final:i=>path.join(shared[i],projectedFiles.final)};
+}
+
+function projectedPair(t,...machines) {
+  const saved=saveProjected(t,...machines);
+  for (const i of [0,1]) assert.equal(projectFinish(saved.inputs(i)).status,"VERIFIED");
+  return saved;
+}
+
+test("projected pairs verify from sanitized files and local finish receipts only",t=>{
+  const saved=saveProjected(t,finish(sample()),finish(sample(),1));
+  const command=require.resolve("../tools/prsh_pair.cjs");
+  for (const i of [0,1]) {
+    const made=spawnSync(process.execPath,[command,"project-finish",...saved.inputs(i)],{encoding:"utf8"});
+    assert.equal(made.status,0,made.stdout+made.stderr);
+    assert.deepEqual(JSON.parse(made.stdout),{scope:"local finish receipt",status:"VERIFIED",score:[1,0],roster:"RECORDED"});
+    const text=fs.readFileSync(saved.receipt(i),"utf8"), receipt=JSON.parse(text);
+    assert.deepEqual(Object.keys(receipt),["format","gameIDHash","finalHash","score","board","postgame","roster"]);
+    assert.equal(receipt.gameIDHash,sha("BC"));
+    assert.deepEqual(receipt.board,i?{homeTeam:1,scores:[0,1]}:{homeTeam:2,scores:[1,0]});
+    assert.equal(receipt.roster.length,18);
+    assert.doesNotMatch(text,/private|"188"|"BC"|peer|tmp|rioName|CharID/);
+    if (process.platform!=="win32") assert.equal(fs.statSync(saved.receipt(i)).mode&0o777,0o600);
+  }
+  const before=fs.readFileSync(saved.receipt(0),"utf8");
+  assert.match(projectFinish(saved.inputs(0)).issues[0],/already exists/);
+  assert.equal(fs.readFileSync(saved.receipt(0),"utf8"),before);
+
+  for (const file of saved.inputs(0).slice(0,3)) fs.rmSync(file);
+  const cli=spawnSync(process.execPath,[command,...saved.pair],{encoding:"utf8"});
+  assert.equal(cli.status,0,cli.stdout+cli.stderr);
+  const result=JSON.parse(cli.stdout);
+  assert.deepEqual(result.score,[1,0]);
+  for (const machine of result.machines) {
+    assert.equal(machine.live.prsh.matchedMaps,110);
+    assert.equal(machine.finish.status,"VERIFIED");
+    assert.equal(machine.finalRoster,"MATCHED");
+  }
+  assert.match(result.notChecked.join(","),/not signed/);
+  assert.doesNotMatch(cli.stdout,/private|"188"|"BC"|[a-f0-9]{64}|shared-/);
+  assert.notEqual(runPair(saved.pair.slice(1)).status,"VERIFIED");
+});
+
+test("a finish receipt is never written from missing, stale or mismatched local evidence",t=>{
+  for (const [edit,status,issue] of [
+    [m=>delete m.score,"INCOMPLETE",/Score · Missing/],
+    [m=>delete m.postgame,"INCOMPLETE",/Postgame · Missing/],
+    [m=>m.postgame.gameId="189","INCOMPLETE",/postgame-game-id/],
+    [m=>m.score.game_over=false,"INCOMPLETE",/board-game-over/],
+    [m=>m.score.game_id="189","STOP",/board-game-id/],
+    [m=>m.score.home_team=1,"STOP",/board-score/],
+    [m=>m.postgame.meta.homeSide=1,"STOP",/postgame-score/],
+    [(_,s)=>fs.rmSync(s.final(0)),"INCOMPLETE",/Projected final · Missing/],
+    [(_,s)=>writeJson(s.final(0),{...readJson(s.final(0)),GameID:sha("DD")}),"STOP",/does not match the original/],
+    [(_,s)=>writeJson(s.final(0),{...readJson(s.final(0)),"Away Score":2}),"STOP",/does not match the original/],
+    [(_,s)=>fs.copyFileSync(s.inputs(0)[0],s.final(0)),"STOP",/does not match the original/]
+  ]) {
+    const machine=finish(sample());
+    if (edit.length===1) edit(machine);
+    const saved=saveProjected(t,machine,finish(sample()));
+    if (edit.length===2) edit(machine,saved);
+    const result=projectFinish(saved.inputs(0));
+    assert.equal(result.status,status,String(edit));
+    assert.match(result.issues.join(","),issue,String(edit));
+    assert.equal(fs.existsSync(saved.receipt(0)),false);
+    assert.doesNotMatch(JSON.stringify(result),/private|"BC"|188|189|peer|[a-f0-9]{64}/);
+  }
+  assert.equal(projectFinish([]).status,"INCOMPLETE");
+});
+
+test("projected pairs never verify missing, stale, substituted or raw evidence on either computer",t=>{
+  const receipt=edit=>(s,i)=>{
+    const value=readJson(s.receipt(i));
+    edit(value);
+    writeJson(s.receipt(i),value);
+  };
+  const other=finish(sample());
+  other.r.GameID="DD";
+  const stale=projectedPair(t,finish(other),finish(sample()));
+  for (const [edit,status,issue] of [
+    [(s,i)=>fs.rmSync(s.receipt(i)),"INCOMPLETE",/finish\.projected\.json · Missing/],
+    [(s,i)=>fs.rmSync(s.final(i)),"INCOMPLETE",/Could not compare/],
+    [(s,i)=>fs.rmSync(path.join(s.shared[i],projectedFiles.hud)),"INCOMPLETE",/HUD · Missing/],
+    [(s,i)=>fs.rmSync(path.join(s.shared[i],projectedFiles.board)),"INCOMPLETE",/board\.projected\.jsonl · Missing/],
+    [(s,i)=>fs.copyFileSync(stale.receipt(0),s.receipt(i)),"STOP",/receipt-game/],
+    [(s,i)=>fs.copyFileSync(stale.final(0),s.final(i)),"STOP",/receipt-game/],
+    [(s,i)=>writeJson(s.receipt(i),null),"STOP",/receipt-game/],
+    [receipt(v=>v.score.reverse()),"STOP",/receipt-mismatch/],
+    [receipt(v=>v.board.homeTeam=1),"STOP",/receipt-mismatch/],
+    [receipt(v=>v.postgame.homeTeam=1),"STOP",/receipt-mismatch/],
+    [receipt(v=>v.board.homeTeam=3),"STOP",/receipt-mismatch/],
+    [receipt(v=>v.finalHash=sha("other")),"STOP",/receipt-mismatch/],
+    [receipt(v=>v.player="private name"),"STOP",/receipt-mismatch/],
+    [receipt(v=>v.roster[0]="private name"),"STOP",/receipt-mismatch/],
+    [receipt(v=>v.roster[0]=sha("other")),"STOP",/rosters differ at Away Roster 0/],
+    [(s,i)=>writeJson(s.final(i),{...readJson(s.final(i)),"Away Player":"private name"}),"STOP",/final-not-projected/],
+    [(s,i)=>fs.copyFileSync(s.inputs(i)[0],s.final(i)),"STOP",/final-not-projected/],
+    [(s,i)=>fs.copyFileSync(path.join(path.dirname(s.inputs(i)[0]),pairFiles.board),
+      path.join(s.shared[i],projectedFiles.board)),"STOP",/Wrong game/],
+    [(s,i)=>{ fs.rmSync(s.receipt(i)); fs.linkSync(s.receipt(1-i),s.receipt(i)); },"STOP",/Reused evidence file/]
+  ]) for (const index of [0,1]) {
+    const saved=projectedPair(t,finish(sample()),finish(sample()));
+    edit(saved,index);
+    const result=runPair(saved.pair);
+    assert.equal(result.status,status,String(edit)+JSON.stringify(result.issues));
+    assert.match(result.issues.join(","),issue,String(edit));
+    assert.equal(result.score,undefined);
+    assert.doesNotMatch(JSON.stringify(result),/private name|private text|[a-f0-9]{64}|shared-/);
+  }
 });
 
 test("v2 locks each ordered list and target when its half begins, with future edits only",t=>{
