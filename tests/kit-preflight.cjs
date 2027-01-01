@@ -11,7 +11,8 @@ const source=path.join(__dirname,"..","suite");
 const files=[
   "cases.js","engine.js","plans/contact.json","plans/nine-plays.json",
   "runner/play.cjs","runner/plan.cjs","runner/sequence.cjs","runner/contact.cjs",
-  "runner/contact-inputs.json","runner/repeat.cjs","runner/measure.cjs"
+  "runner/contact-inputs.json","runner/repeat.cjs","runner/measure.cjs",
+  "plans/experimental-homer.json","runner/check-homer.cjs"
 ];
 
 function extractFixture(t) {
@@ -41,6 +42,26 @@ test("source-only preflight works without reading launch inputs",t=>{
   assert.match(stdout,/6 plays/);
   assert.match(stdout,/Plan matches the contact reference/);
   assert.equal(fs.existsSync(out),false);
+});
+
+test("solo homer requires opt-in and rejects changes to the saved plan or boot inputs",t=>{
+  const folder=extractFixture(t);
+  const args=["--check","--plan","plans/experimental-homer.json"];
+  assert.match(run(folder,"runner/play.cjs",args,2).stderr,/--experimental/);
+  args.push("--experimental");
+  const {stdout}=run(folder,"runner/play.cjs",args,0);
+  assert.match(stdout,/Deterministic controller movie/);
+  assert.match(stdout,/Experimental solo home run replay/);
+  assert.doesNotMatch(stdout,/contact reference/);
+  const plan=path.join(folder,args[2]);
+  fs.appendFileSync(plan," ");
+  assert.match(run(folder,"runner/play.cjs",args,2).stderr,/unchanged/);
+  fs.copyFileSync(path.join(source,args[2]),plan);
+  const inputs=path.join(folder,"runner/contact-inputs.json");
+  const timeline=JSON.parse(fs.readFileSync(inputs));
+  timeline.ports[0][0][1]--;
+  fs.writeFileSync(inputs,JSON.stringify(timeline));
+  assert.match(run(folder,"runner/play.cjs",args,2).stderr,/checksum mismatch/);
 });
 
 test("kit preflight rejects missing or changed setup before reporting a pass",t=>{

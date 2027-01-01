@@ -41,7 +41,8 @@ def build(setup, output, *, beta=False):
     if beta:
         files = beta_files()
     else:
-        files = {name: (ROOT / name).read_bytes() for name in FILES}
+        current = FILES + ("plans/experimental-homer.json", "runner/check-homer.cjs")
+        files = {name: (ROOT / name).read_bytes() for name in current}
         data = setup.read_bytes().replace(b"\r\n", b"\n")
         if sha(data) != FIXTURE:
             raise ValueError("Wrong practice setup")

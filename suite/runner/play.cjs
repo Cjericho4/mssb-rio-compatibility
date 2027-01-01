@@ -424,10 +424,14 @@ async function main() {
     console.log(checked===undefined ?
       "Practice setup absent. Plan check only." : "Practice setup checksum matches.");
   }
-  o.movie=require("./contact.cjs").buildMovie(plan,setupHash);
+  const {buildMovie,homerExpected}=require("./contact.cjs");
+  o.movie=buildMovie(plan,setupHash);
   const playback=o.movie ? movieMetadata(o.movie,planBytes) : null;
+  const homer=playback?.inputHash===homerExpected ? require("./check-homer.cjs") : null;
+  if (homer && playback.planHash!==homer.planHash)
+    throw Error("Use the unchanged plans/experimental-homer.json for the solo home run replay.");
   const script = plan.script.map(row=>row.map(item=>item.id));
-  console.log("Three innings · offline controller practice ·",script.flat().length,"plays");
+  console.log("Three innings · offline controller practice ·",script.flat().length,script.flat().length===1?"play":"plays");
   console.log(playback ? "Deterministic controller movie · SHA-256 "+playback.inputHash : "Live controller timing · no movie");
   script.forEach((row,i)=>console.log(halves[i],row.join(" → ") || "finish half"));
   const trials=script.flat().filter(id=>experimental.has(id));
@@ -438,7 +442,8 @@ async function main() {
   if (playback && o.check) {
     console.log("Saved plan · SHA-256",playback.planHash);
     console.log("Emulation settings · SHA-256",playback.configHash);
-    console.log(playback.planHash===require("./repeat.cjs").planHash ?
+    if (homer) console.log("Experimental solo home run replay.");
+    else console.log(playback.planHash===require("./repeat.cjs").planHash ?
       "Plan matches the contact reference." :
       "Practice only. Use the unchanged plans/contact.json for the contact reference.");
   }
@@ -481,7 +486,8 @@ async function main() {
     if (playback) {
       receipt.source="offline Rio · two-controller movie";
       receipt.playback=playback;
-      save("repeat.json",require("./repeat.cjs").createRun(playback,receipt,final));
+      if (homer) homer.verifyReplay(receipt);
+      else save("repeat.json",require("./repeat.cjs").createRun(playback,receipt,final));
     }
   } catch(e) {
     save("review.json",{format:"mssb-controller-run-v1",status:"STOPPED",script,setupHash,speed,execution,
@@ -491,6 +497,7 @@ async function main() {
   }
   save("review.json",receipt);
   console.log(receipt.status,receipt.away+"–"+receipt.home,receipt.events+" pitches",receipt.phases+" HUD updates");
+  if (homer && receipt.reason) console.log(receipt.reason);
   for(const row of receipt.observations) console.log(row.half,row.id,row.status,row.result || row.reason);
   if(receipt.status!=="VERIFIED") process.exitCode=1;
   if (board) reportBoard(board,save);
