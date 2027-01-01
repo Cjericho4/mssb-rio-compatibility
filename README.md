@@ -2,6 +2,10 @@
 
 [Architecture](https://mssb.coltonjbradshaw.com/developer/) · [Interactive REL study](https://mssb.coltonjbradshaw.com/developer/stats-rel/) · [Search the dependencies](https://mssb.coltonjbradshaw.com/developer/dependency-explorer/)
 
+## Build one feature for Gecko or game.rel
+
+[Start with the mod framework](mods/README.md). Write a pitch or contact handler in C. Build a guarded Gecko code for the original disc or a private image with a changed match module. Use the REL target when two events need shared state. The examples include an offline replay check for pitcher attribution across the DK swap.
+
 ## Repeat the official 2.3.2 control
 
 [Run the three-inning fielding swap](replay/README.md) with your own US ISO. The Python runner builds a controller movie and checks the local results against the Mac reference. Windows and Linux gameplay need independent confirmation. The automated checks use synthetic data only.
