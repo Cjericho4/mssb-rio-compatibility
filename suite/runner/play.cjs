@@ -209,8 +209,8 @@ async function waitForBoard(port,cancelled) {
   throw Error("Local PRSH scoreboard was unavailable. No game started.");
 }
 
-async function play(options,plan,setup) {
-  const {dir,cleanup}=newProfile(options["profile-dir"]);
+async function play(options,plan,setup,borrowedProfile) {
+  const {dir,cleanup}=borrowedProfile ?? newProfile(options["profile-dir"]);
   const hud = path.join(dir,"HudFiles/decoded.hud.json");
   const stats = path.join(dir,"StatFiles/MarioSuperstarBaseball");
   const readHud = hudReader(hud);
@@ -295,9 +295,58 @@ async function play(options,plan,setup) {
       process.off("SIGTERM",cancel);
       process.off("message",cancel);
       process.off("disconnect",cancel);
-      cleanup();
+      cleanup?.();
     }
   }
+}
+
+// Repository only. A frozen bundle has no tools folder, and no other option needs one.
+function finishTools() {
+  if (fs.existsSync(kitManifest)) throw Error("--verify-prsh-finish requires a source checkout.");
+  try {
+    const {handoff}=require("../../tools/finish_handoff.cjs");
+    const {watch}=require("../../tools/watch_prsh_finish.cjs");
+    const {evaluate}=require("../../tools/prsh_finish.cjs");
+    return {handoff,watch,evaluate};
+  } catch {
+    throw Error("--verify-prsh-finish needs the tools folder from the source repository.");
+  }
+}
+
+// PRSH reads the profile until its board shows the final, so the handoff removes it instead of play().
+async function playToBoard(options,plan,setup,{handoff,watch,evaluate},run=play) {
+  const source={final:path.resolve(options.out,"decoded.private.json"),port:options["prsh-port"]};
+  const {dir,cleanup}=newProfile(options["profile-dir"]);
+  const waiting=new AbortController();
+  const cancel=()=>waiting.abort();
+  const events=["SIGINT","SIGTERM",...(process.send ? ["message","disconnect"] : [])];
+  // These outlast play()'s own handlers, and a second Ctrl-C must not skip cleanup.
+  for (const event of events) process.on(event,cancel);
+  let final;
+  try {
+    const {game,board}=await handoff({
+      async play() {
+        const played=await run(options,plan,setup,{dir});
+        final=played.final;
+        return played.result;
+      },
+      readBoard:signal=>watch(source,evaluate,{waitMs:10000,signal}),
+      cleanup,
+      signal:waiting.signal
+    });
+    return {result:game,final,board:{...board,cancelled:waiting.signal.aborted}};
+  } finally {
+    for (const event of events) process.off(event,cancel);
+  }
+}
+
+// The gameplay receipt stands on its own. An unverified board has no score to report.
+function reportBoard({status,score,cancelled},save) {
+  console.log("PRSH finish",status);
+  const receipt={format:"mssb-board-review-v1",status,cancelled};
+  if (status==="VERIFIED") receipt.score=score;
+  else process.exitCode=1;
+  save("board-review.json",receipt);
 }
 
 // The official Windows binary has no file or product version resource.
@@ -352,12 +401,16 @@ async function main() {
       plan:{type:"string"},disc:{type:"string"},rio:{type:"string"},out:{type:"string"},
       "linux-image":{type:"string"},"linux-extra":{type:"string"},
       setup:{type:"string"},check:{type:"boolean"},report:{type:"boolean"},
-      "keep-hud":{type:"boolean"},"profile-dir":{type:"string"},"prsh-port":{type:"string"}
+      "keep-hud":{type:"boolean"},"profile-dir":{type:"string"},"prsh-port":{type:"string"},
+      "verify-prsh-finish":{type:"boolean"}
     }}));
   } catch {
     throw Error("Invalid command options. Use --check --plan FILE, or see runner/README.md for launch options.");
   }
+  if (o["verify-prsh-finish"] && (o.check || !o.report || !o["profile-dir"] || !o["prsh-port"]))
+    throw Error("Use --verify-prsh-finish with --report, --profile-dir and --prsh-port, and without --check.");
   if (o["prsh-port"] && !o["profile-dir"]) throw Error("Use --profile-dir with --prsh-port.");
+  const finish=o["verify-prsh-finish"] ? finishTools() : null;
   const {bytes:planBytes,plan}=readPlan(o.plan);
   require("./sequence.cjs").preflight(plan);
   if (o.check) {
@@ -410,11 +463,13 @@ async function main() {
   const setup=readSetup(o.setup ?? defaultSetup);
   fs.mkdirSync(o.out,{mode:0o700});
   const save = (name,data) => fs.writeFileSync(path.join(o.out,name),JSON.stringify(data,null,2)+"\n",{flag:"wx",mode:0o600});
-  let receipt;
+  let receipt, board;
   const execution={platform:process.platform,runId:playback?.runId ?? randomUUID(),planHash:hash(planBytes),
     configHash:hash(config),transport:playback?"movie":process.platform==="win32"?"dsu-loopback":"pipes"};
   try {
-    const {result,final}=await play(o,plan,setup);
+    const played=await (finish ? playToBoard(o,plan,setup,finish) : play(o,plan,setup));
+    const {result,final}=played;
+    board=played.board;
     receipt={...result,script,setupHash,speed,execution,comparison:require("./measure.cjs").measure(final)};
     if (execution.transport==="dsu-loopback") receipt.source="offline Rio · two local DSU controllers";
     if (playback) {
@@ -432,9 +487,11 @@ async function main() {
   console.log(receipt.status,receipt.away+"–"+receipt.home,receipt.events+" pitches",receipt.phases+" HUD updates");
   for(const row of receipt.observations) console.log(row.half,row.id,row.status,row.result || row.reason);
   if(receipt.status!=="VERIFIED") process.exitCode=1;
+  if (board) reportBoard(board,save);
 }
 if (require.main===module) main().catch(e=>{
   console.error("STOP:",e.code ? "Controller or filesystem error. Check the paths and access." : e.message);
   process.exitCode=2;
 });
-module.exports={drive,prepare,rioArgs,retryReader,hudReader,movieMetadata,windowsRelease,newProfile,configHash:hash(config)};
+module.exports={drive,prepare,rioArgs,retryReader,hudReader,movieMetadata,windowsRelease,newProfile,
+  finishTools,playToBoard,reportBoard,configHash:hash(config)};

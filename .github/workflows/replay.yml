@@ -20,6 +20,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          package-manager-cache: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
@@ -28,4 +33,7 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -B -m unittest discover -s tests -p "test_mod*.py" -v
       - run: python -B -m unittest discover -s tests -p test_player_events.py -v
-      - run: node --test tests/suite.cjs tests/runner.cjs tests/linux-movie.cjs tests/movie-driver.cjs tests/contact.cjs tests/repeat.cjs tests/locale.cjs tests/live-series.cjs tests/live-evidence.cjs tests/peers.cjs tests/netplay-preflight.cjs tests/netplay-pad.cjs tests/kit-preflight.cjs tests/attach-pad.cjs tests/dsu-stop.cjs tests/prsh-finish.cjs tests/watch-prsh-finish.cjs
+      - run: node --test tests/setup.cjs
+      - run: python -B suite/runner/bundle.py --beta beta.zip
+      - run: python -B -m zipfile -t beta.zip
+      - run: node --test tests/suite.cjs tests/runner.cjs tests/linux-movie.cjs tests/movie-driver.cjs tests/contact.cjs tests/repeat.cjs tests/locale.cjs tests/live-series.cjs tests/live-evidence.cjs tests/peers.cjs tests/netplay-preflight.cjs tests/netplay-pad.cjs tests/kit-preflight.cjs tests/attach-pad.cjs tests/dsu-stop.cjs tests/prsh-finish.cjs tests/watch-prsh-finish.cjs tests/finish-handoff.cjs tests/finish-integration.cjs

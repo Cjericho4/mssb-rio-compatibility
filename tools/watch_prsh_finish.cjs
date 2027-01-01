@@ -41,11 +41,12 @@ function readFinal(file) {
   } finally {fs.closeSync(fd);}
 }
 
-function getState(port,key,timeout) {
+function getState(port,key,timeout,signal) {
   return new Promise(resolve=>{
+    const deadline=AbortSignal.timeout(timeout);
     const request=http.get({
       hostname:"127.0.0.1",family:4,port,path:"/api/v1/state?key="+key,agent:false,
-      signal:AbortSignal.timeout(timeout),maxHeaderSize:8192,headers:{Accept:"application/json"}
+      signal:signal ? AbortSignal.any([deadline,signal]) : deadline,maxHeaderSize:8192,headers:{Accept:"application/json"}
     },response=>{
       response.on("error",()=>resolve(null));
       response.on("aborted",()=>resolve(null));
@@ -71,7 +72,7 @@ function getState(port,key,timeout) {
   });
 }
 
-async function watch({final:file,port},evaluate,{waitMs=10000,pollMs=200,requestMs=900}={}) {
+async function watch({final:file,port},evaluate,{waitMs=10000,pollMs=200,requestMs=900,signal}={}) {
   if (typeof port!=="string" || !/^\d{4,5}$/.test(port) || +port<1024 || +port>65535)
     return rejected("Use a numeric local PRSH port from 1024 to 65535.");
   let final;
@@ -80,11 +81,12 @@ async function watch({final:file,port},evaluate,{waitMs=10000,pollMs=200,request
 
   const deadline=performance.now()+waitMs;
   let pending=incomplete("The local PRSH scoreboard is unavailable.");
-  while (performance.now()<deadline) {
+  while (!signal?.aborted && performance.now()<deadline) {
     const timeout=Math.max(1,Math.min(requestMs,Math.ceil(deadline-performance.now())));
     const [board,postgame]=await Promise.all([
-      getState(+port,"score.1",timeout),getState(+port,"postgame.1",timeout)
+      getState(+port,"score.1",timeout,signal),getState(+port,"postgame.1",timeout,signal)
     ]);
+    if (signal?.aborted) break;
     if (board===invalid || postgame===invalid) return rejected("Invalid response from local PRSH.");
     if (board!==null) {
       let verdict;
@@ -100,9 +102,12 @@ async function watch({final:file,port},evaluate,{waitMs=10000,pollMs=200,request
       pending=incomplete("Local PRSH did not supply enough finish evidence.");
     }
     const delay=Math.min(pollMs,deadline-performance.now());
-    if (delay>0) await sleep(delay);
+    if (delay>0) {
+      try {await sleep(delay,undefined,{signal});}
+      catch (error) {if (!signal?.aborted) throw error;}
+    }
   }
-  return pending;
+  return signal?.aborted ? incomplete("Stopped checking the local PRSH finish.") : pending;
 }
 
 async function main(args) {

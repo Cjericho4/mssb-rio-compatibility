@@ -112,6 +112,20 @@ test("an absent or silent scoreboard remains incomplete within a bounded wait",a
   }
 });
 
+test("cancellation closes a silent loopback request without waiting for capture",async t=>{
+  const {final}=fixture(t);
+  const controller=new AbortController();
+  const port=await local(t,()=>controller.abort());
+  const start=performance.now();
+  const checked=await watch({port,final},()=>assert.fail("cancelled"),{
+    waitMs:8000,requestMs:5000,signal:controller.signal
+  });
+  assert.equal(controller.signal.aborted,true);
+  assert.equal(checked.status,"INCOMPLETE");
+  assert.equal(checked.score,undefined);
+  assert.ok(performance.now()-start<2500);
+});
+
 test("the loopback client rejects redirects, malformed JSON and oversized bodies without following a redirect",async t=>{
   const {final}=fixture(t);
   for (const sendBad of [

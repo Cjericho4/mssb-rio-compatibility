@@ -12,7 +12,7 @@ Xvfb supplies a virtual screen. The Null backend does not record video.
 - A readable CPU sensor named Tctl or Package id 0. The run stops at 92 °C.
 - The official Linux Project Rio 2.3.2 AppImage, extracted to a folder.
 - A trusted local image with bash, xvfb-run, Xvfb, xauth and the libraries for Rio.
-- The private kit or a setup file from [the fixture generator](README.md#rebuild-the-practice-setup-from-source).
+- The extracted beta kit. Run `node runner/setup.cjs` once. See [setup instructions](../START%20HERE.md#prepare-the-practice-game-once).
 
 Close any running instance of Rio. Use a private directory for the test.
 Use the same user ID in the container and on the host.
@@ -50,7 +50,7 @@ node runner/play.cjs --plan plans/contact.json --check
 ```
 
 Require six plays and **Deterministic controller movie**.
-Require **Plan matches the six-game release check**.
+Require **Plan matches the contact reference**.
 Compare the input, plan and emulation settings hashes with the Mac and Windows preflight results.
 If they match, run the first game.
 

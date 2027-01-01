@@ -1,0 +1,2 @@
+suite/plans/*.json text eol=lf
+suite/runner/*.json text eol=lf

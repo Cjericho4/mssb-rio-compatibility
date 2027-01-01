@@ -19,7 +19,31 @@ See the [file watcher](https://github.com/matt-gree/ProjectRioStreamHelper/blob/
 [automatic capture](https://github.com/matt-gree/ProjectRioStreamHelper/blob/d2c6475b436a6422aa530db9797f72ab5d313aa2/server/postgame/capture.py)
 and [board states](https://github.com/matt-gree/ProjectRioStreamHelper/blob/d2c6475b436a6422aa530db9797f72ab5d313aa2/server/boards.py).
 
-## Run the check
+## Check a new game before cleanup
+
+Use the source checkout for this procedure. The public offline beta does not include the finish check.
+Use Node.js 22 or later. Prepare the [practice setup](../suite/runner/README.md#rebuild-the-practice-setup-from-source).
+Use a new output folder. Keep its contents private.
+
+1. Choose a new profile path. Use an existing private parent folder and a name that starts with `rio-plan-`.
+2. Stop the test instance of Stream Helper. Set scoreboard 1 to use the new profile. Enable automatic capture.
+3. From the repository root, run the command below. Set `RIO`, `DISC`, `SETUP` and `PROFILE` to absolute paths. Set `PORT` to the local Stream Helper port. On Linux, add the [runtime options](../suite/runner/LINUX.md#select-the-runtime).
+
+```sh
+node suite/runner/play.cjs --plan suite/plans/nine-plays.json \
+  --rio "$RIO" --disc "$DISC" --setup "$SETUP" --out run-one \
+  --profile-dir "$PROFILE" --prsh-port "$PORT" --report --verify-prsh-finish
+```
+
+4. Start Stream Helper when the runner prints **Ready for a local HUD watcher**. The runner waits up to 60 seconds for the local scoreboard.
+5. Compare `run-one/review.json` with `run-one/board-review.json`. Require **VERIFIED** in both files.
+
+The runner keeps the profile until the finish check returns or times out.
+An incomplete or incorrect scoreboard fails the combined check. It does not change a verified game result.
+The runner deletes its temporary profile. The private report stays in the output folder.
+Remove the private report after the comparison.
+
+## Check a retained report
 
 1. Start Stream Helper on the test computer. Point scoreboard 1 at the current Rio profile. Enable automatic capture.
 2. Use the [game runner](../suite/runner/README.md) with `--report`. Require a verified offline game. Keep the local Stream Helper instance open.

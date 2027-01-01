@@ -6,7 +6,8 @@ For [candidate qualification](#qualify-the-contact-plan), keep five new games pe
 
 Use Node.js 22 or later, official Project Rio 2.3.2 and your own US `GYQE01` ISO.
 Close Rio. Extract the kit to a writable folder. Run the commands from that folder.
-For a source checkout, [prepare the setup](#rebuild-the-practice-setup-from-source) first.
+For the **offline beta**, run `node runner/setup.cjs` once before the first preflight.
+See [setup instructions](../START%20HERE.md#prepare-the-practice-game-once) for the local file option.
 
 | Test | Windows | macOS | Linux |
 | --- | --- | --- | --- |
@@ -311,17 +312,16 @@ Keep private reports and HUD files on that computer. Delete the test copies afte
 
 ## Rebuild the practice setup from source
 
-The private kit includes the generated practice setup. The source checkout omits it.
+The beta and the source checkout use `node runner/setup.cjs`. To reproduce the setup with the original C++ generator instead, follow these steps.
 Use Python 3, Git and a C++20 compiler. Run the command from the `suite` directory.
 Supply a Project Rio checkout with commit `d9ef8a4808b529c9a022634f98b6d472c1b6e4d3`.
 
 ```sh
 python3 runner/make_fixture.py /path/to/ProjectRio
-python3 runner/bundle.py /path/to/new-private-kit.zip
 ```
 
 Use the same `suite` directory for all runner commands.
-Create a `plans` folder. Save the contact plan there as `contact.json`. Check its hash before testing.
+Use the supplied `plans/contact.json`. Check its hash before testing.
 The generator uses Rio's Quick Match code to select Mario Stadium, two manual controllers,
 three innings, no mercy and no star skills. The away team has three DKs. The home team has two.
 Each team uses its first slot as pitcher and captain. The generator and launcher check the setup hash.
