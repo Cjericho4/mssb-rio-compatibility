@@ -84,19 +84,11 @@ function checkReceipt(final,receipt) {
   return {status:"VERIFIED",reason:"match",score:receipt.score};
 }
 
-function projectFinish(args) {
-  const result={scope:"local finish receipt",status:"VERIFIED"};
-  const stop=(status,issue)=>({...result,status,issues:[issue]});
-  if (args.length!==4 || args.some(arg=>!arg))
-    return stop("INCOMPLETE","Supply the original final, score and postgame files, then the monitor folder.");
-  const folder=args[3], seen=new Set(), values=[];
-  for (const [label,file] of [["Original final",args[0]],["Score",args[1]],["Postgame",args[2]],
-    ["Projected final",path.join(folder,projectedFiles.final)]]) {
-    const state=load(file,seen);
-    if (state.status) return stop(state.status,label+" · "+state.issue);
-    values.push(state.value);
-  }
-  const [original,score,postgame,final]=values;
+const finishResult={scope:"local finish receipt",status:"VERIFIED"};
+const stop=(status,issue)=>({...finishResult,status,issues:[issue]});
+
+// The original values stay in memory. Only the hashed receipt is written, and only if every check passes.
+function saveFinish({original,score,postgame,final},folder) {
   const finish=evaluate(original,score,postgame);
   if (finish.status!=="VERIFIED")
     return stop(finish.status==="INCOMPLETE"?"INCOMPLETE":"STOP","Finish · "+finish.reason);
@@ -111,7 +103,21 @@ function projectFinish(args) {
   } catch (e) {
     return stop("STOP",e?.code==="EEXIST"?"A finish receipt already exists.":"Could not write the finish receipt.");
   }
-  return {...result,score:finish.score,roster:roster?"RECORDED":"NOT_OBSERVED"};
+  return {...finishResult,score:finish.score,roster:roster?"RECORDED":"NOT_OBSERVED"};
+}
+
+function projectFinish(args) {
+  if (args.length!==4 || args.some(arg=>!arg))
+    return stop("INCOMPLETE","Supply the original final, score and postgame files, then the monitor folder.");
+  const folder=args[3], seen=new Set(), values=[];
+  for (const [label,file] of [["Original final",args[0]],["Score",args[1]],["Postgame",args[2]],
+    ["Projected final",path.join(folder,projectedFiles.final)]]) {
+    const state=load(file,seen);
+    if (state.status) return stop(state.status,label+" · "+state.issue);
+    values.push(state.value);
+  }
+  const [original,score,postgame,final]=values;
+  return saveFinish({original,score,postgame,final},folder);
 }
 
 function run(input) {
@@ -189,4 +195,4 @@ if (require.main===module) {
   console.log(JSON.stringify(result,null,2));
   process.exitCode=result.status==="VERIFIED"?0:result.status==="INCOMPLETE"?2:1;
 }
-module.exports={run,files,projectFinish,projectedFiles};
+module.exports={run,files,load,saveFinish,projectFinish,projectedFiles};
