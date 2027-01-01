@@ -1,0 +1,119 @@
+{
+  "format": "mssb-three-innings-v1",
+  "innings": 3,
+  "mode": "broadcast",
+  "fixture": "",
+  "feature": "",
+  "comparison": "baseline",
+  "procedures": [],
+  "halves": [
+    {
+      "half": "Top 1",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "id": "slap",
+      "target": "",
+      "script": {
+        "id": "slap",
+        "area": "At the plate",
+        "title": "Uncharged contact",
+        "setup": "Fresh count. Use a central pitch.",
+        "offense": "Tap swing once as the ball reaches the front of the plate.",
+        "defense": "Pitch straight. Field the result.",
+        "expect": "Record a slap contact with the correct batter and pitcher.",
+        "signal": "slap"
+      }
+    },
+    {
+      "half": "Bottom 1",
+      "optional": false,
+      "bat": "Home",
+      "field": "Away",
+      "id": "charge",
+      "target": "",
+      "script": {
+        "id": "charge",
+        "area": "At the plate",
+        "title": "Charged contact",
+        "setup": "Use the same batter and pitch as the slap control.",
+        "offense": "Hold swing during the windup. Release at contact.",
+        "defense": "Repeat the pitch and location.",
+        "expect": "Record charged contact and a positive charge value.",
+        "signal": "charge"
+      }
+    },
+    {
+      "half": "Top 2",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "id": "forced-run",
+      "target": "",
+      "script": {
+        "id": "forced-run",
+        "area": "At the plate",
+        "title": "Bases-loaded walk",
+        "setup": "Load all three bases with walks. Record each slot.",
+        "offense": "Take four more pitches.",
+        "defense": "Pitch outside. Do not hit the batter.",
+        "expect": "One run and one RBI. Only the runner from third scores. Bases stay loaded.",
+        "signal": "loadedWalk"
+      }
+    },
+    {
+      "half": "Bottom 2",
+      "optional": false,
+      "bat": "Home",
+      "field": "Away",
+      "id": "bunt",
+      "target": "",
+      "script": {
+        "id": "bunt",
+        "area": "At the plate",
+        "title": "Bunt in play",
+        "setup": "Empty bases. Use a straight pitch.",
+        "offense": "Square to bunt before release. Run through first.",
+        "defense": "Charge the ball and throw to first.",
+        "expect": "The ball stays fair. Score one batter result and no phantom runner.",
+        "signal": "bunt"
+      }
+    },
+    {
+      "half": "Top 3",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "id": "forced-run",
+      "target": "",
+      "script": {
+        "id": "forced-run",
+        "area": "At the plate",
+        "title": "Bases-loaded walk",
+        "setup": "Load all three bases with walks. Record each slot.",
+        "offense": "Take four more pitches.",
+        "defense": "Pitch outside. Do not hit the batter.",
+        "expect": "One run and one RBI. Only the runner from third scores. Bases stay loaded.",
+        "signal": "loadedWalk"
+      }
+    },
+    {
+      "half": "Bottom 3",
+      "optional": true,
+      "bat": "Home",
+      "field": "Away",
+      "id": "take",
+      "target": "",
+      "script": {
+        "id": "take",
+        "area": "At the plate",
+        "title": "Called strike",
+        "setup": "Fresh count. Record the hitter and pitcher slots.",
+        "offense": "Keep the stick neutral. Do not swing.",
+        "defense": "Throw one centered pitch.",
+        "expect": "One strike. Same hitter. No contact or out.",
+        "signal": "called"
+      }
+    }
+  ]
+}

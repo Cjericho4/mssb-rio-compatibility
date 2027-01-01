@@ -21,4 +21,8 @@ User/
 *.ini
 *.dtm
 profile/
+/suite/runner/practice.txt
+/suite/Runs/
+decoded.private.json
+hud.private.jsonl
 replay/result*.json

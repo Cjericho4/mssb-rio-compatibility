@@ -1,0 +1,384 @@
+"use strict";
+
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const os=require("node:os");
+const path=require("node:path");
+const {test}=require("node:test");
+const {createHash}=require("node:crypto");
+const {spawnSync}=require("node:child_process");
+const {setTimeout:sleep}=require("node:timers/promises");
+const attach=require("../tools/attach_pad.cjs");
+const {setup:openingFixture}=require("./netplay-preflight.cjs");
+const {fixture,feed}=require("./suite.cjs");
+const watcher=require("../suite/watch.cjs");
+const kit={
+  ...require("../suite/runner/netplay-preflight.cjs"),
+  ...require("../suite/runner/netplay-pad.cjs"),
+  ...require("../suite/runner/dsu.cjs"),
+  ...require("../suite/runner/play.cjs"),
+  ...require("../suite/runner/plan.cjs"),
+  ...require("../suite/runner/peer-hud.cjs"),
+  ...require("../suite/engine.js")
+};
+const plan=require.resolve("../suite/plans/nine-plays.json");
+const put=(file,data)=>fs.writeFileSync(file,JSON.stringify(data));
+const signature=file=>{
+  const s=fs.lstatSync(file,{bigint:true});
+  return [s.dev,s.ino,s.mtimeNs,s.ctimeNs,s.size].join("/");
+};
+
+function dirs(t) {
+  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),"Rio attach é ")));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const config=path.join(root,"split config","existing");
+  const game=path.join(root,"split data","GameSettings");
+  const rosters=path.join(root,"split data","Rosters");
+  const statDir=path.join(root,"split data","StatFiles","MarioSuperstarBaseball");
+  const hud=path.join(root,"split data","HudFiles","decoded.hud.json");
+  for (const dir of [config,game,rosters,statDir,path.dirname(hud)]) fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync(path.join(config,"GCPadNew.ini"),"Synthetic controller sentinel. Do not parse or change.");
+  return {root,config,game,rosters,hud,statDir,options:{"config-dir":config,"game-settings-dir":game,"rosters-dir":rosters,
+    out:path.join(root,"setup"),confirm:true}};
+}
+
+test("dry preflight leaves split roots untouched and setup installs only owned additions",t=>{
+  const f=dirs(t), existing=path.join(f.rosters,"Practice Away.json");
+  fs.writeFileSync(existing,"Synthetic existing roster");
+  const before=signature(path.join(f.config,"GCPadNew.ini"));
+  const metadata=attach.preflight(attach.controllerRoots(f.options));
+  assert.equal(metadata.savedControllerFile,true);
+  assert.equal(metadata.revisionOverlayFree,true);
+  assert.deepEqual(metadata.rosters,{"Practice Away.json":"existing","Practice Home.json":"missing"});
+  assert.equal(fs.existsSync(f.options.out),false);
+  assert.equal(fs.existsSync(path.join(f.config,"Profiles")),false);
+  const result=attach.install(f.options,kit);
+  assert.equal(result.rosters["Practice Home.json"],"added");
+  const overlay=fs.readFileSync(path.join(f.game,"GYQE01r0.ini"),"utf8");
+  assert.match(overlay,/^\[Controls\]\nPadProfile1 = RioPractice-[0-9a-f-]+\n$/);
+  const mapping=overlay.match(/RioPractice-[0-9a-f-]+/)[0]+".ini";
+  assert.match(fs.readFileSync(path.join(f.config,"Profiles","GCPad",mapping),"utf8"),/^\[Profile\]\nDevice = DSUClient\/0\/RioPractice/);
+  assert.equal(signature(path.join(f.config,"GCPadNew.ini")),before);
+  assert.equal(fs.readFileSync(existing,"utf8"),"Synthetic existing roster");
+  assert.throws(()=>attach.install({...f.options,out:path.join(f.root,"retry")},kit),/occupied/);
+  assert.throws(()=>attach.cleanup({...f.options,confirm:false}),/confirm/);
+  assert.equal(attach.cleanup(f.options).removed,5);
+  assert.equal(attach.cleanup(f.options).removed,0);
+  assert.equal(fs.readFileSync(existing,"utf8"),"Synthetic existing roster");
+});
+
+test("cleanup checks every addition before removing any and retains unrelated settings",t=>{
+  const f=dirs(t);
+  attach.install(f.options,kit);
+  const overlay=path.join(f.game,"GYQE01r0.ini");
+  fs.appendFileSync(overlay,"Changed by the user");
+  assert.throws(()=>attach.cleanup(f.options),/changed/);
+  assert.ok(fs.existsSync(path.join(f.rosters,"Practice Home.json")));
+  assert.match(fs.readFileSync(overlay,"utf8"),/Changed by the user/);
+});
+
+test("interrupted journal writes leave unconfirmed additions for manual review",t=>{
+  const f=dirs(t), overlay=path.join(f.game,"GYQE01r0.ini");
+  const append=fs.appendFileSync;
+  fs.appendFileSync=(file,data,options)=>{
+    const entry=JSON.parse(data);
+    if (entry.relative==="GYQE01r0.ini" && entry.id) {
+      append(file,'{"relative"',options);
+      throw Error("Synthetic journal write interruption");
+    }
+    return append(file,data,options);
+  };
+  try { assert.throws(()=>attach.install(f.options,kit),/journal write interruption/); }
+  finally { fs.appendFileSync=append; }
+  const before=signature(overlay);
+  const result=attach.cleanup(f.options);
+  assert.equal(result.removed,5);
+  assert.equal(result.unconfirmed,1);
+  assert.equal(result.incompleteJournal,true);
+  assert.equal(signature(overlay),before);
+  assert.equal(fs.existsSync(path.join(f.config,"GCPadNew.ini")),true);
+});
+
+test("setup can create an absent Rosters directory and cleanup only removes it if empty",t=>{
+  const f=dirs(t);
+  fs.rmdirSync(f.rosters);
+  assert.equal(attach.preflight(attach.controllerRoots(f.options)).rostersDirectory,"missing");
+  assert.equal(fs.existsSync(f.rosters),false);
+  attach.install(f.options,kit);
+  for (const name of ["Practice Away.json","Practice Home.json"]) assert.ok(fs.existsSync(path.join(f.rosters,name)));
+  assert.equal(attach.cleanup(f.options).removed,7);
+  assert.equal(fs.existsSync(f.rosters),false);
+
+  f.options.out=path.join(f.root,"setup-retain");
+  attach.install(f.options,kit);
+  const other=path.join(f.rosters,"Synthetic extra roster.txt");
+  fs.writeFileSync(other,"User addition");
+  assert.equal(attach.cleanup(f.options).removed,6);
+  assert.equal(fs.readFileSync(other,"utf8"),"User addition");
+});
+
+test("ignore historical files and project only current game data without names",t=>{
+  const f=dirs(t);
+  fs.writeFileSync(f.hud,"Historical data deliberately invalid");
+  assert.equal(attach.newHud(f.hud,signature(f.hud)),undefined);
+  const game={GameID:"fa123",Netplay:1,TagSetID:-1,Version:"2.3.2","Away Player":"sample-user",
+    "Average Ping":16,"Date - Start":"sample-date","Home Player":"sample-peer",
+    Events:[{RBI:0,Username:"nested-user","Rio Key":"never keep"}],"Other Field":"secret"};
+  put(f.hud,game);
+  assert.deepEqual(attach.newHud(f.hud).data,{GameID:"fa123",Netplay:1,TagSetID:-1,Version:"2.3.2",Events:[{RBI:0}]});
+  fs.utimesSync(f.hud,new Date(0),new Date(0));
+  assert.throws(()=>attach.newHud(f.hud,undefined,1n),/predates arming/);
+  const expired=path.join(f.statDir,"decoded.old-names_fa123.json");
+  fs.writeFileSync(expired,"Historical data deliberately invalid");
+  fs.utimesSync(expired,new Date(0),new Date(0));
+  fs.writeFileSync(path.join(f.statDir,"recent_fa123.json"),"Raw report deliberately invalid");
+  fs.writeFileSync(path.join(f.statDir,"decoded.recent_bad13.json"),"Other game deliberately invalid");
+  assert.equal(attach.finalGame(f.statDir,"fa123",1n),undefined);
+  put(path.join(f.statDir,"decoded.recent_fa123.json"),game);
+  assert.deepEqual(attach.finalGame(f.statDir,"fa123",1n),attach.gameData(Buffer.from(JSON.stringify(game))));
+  assert.doesNotMatch(JSON.stringify(attach.finalGame(f.statDir,"fa123",1n)),/sample|secret|nested|never keep/);
+  put(path.join(f.statDir,"decoded.ambiguous_fa123.json"),game);
+  assert.throws(()=>attach.finalGame(f.statDir,"fa123",1n),/Multiple/);
+});
+
+test("game projection strips private keys at every gameplay object boundary",()=>{
+  const identity={"Player Name":"private name","Display Name":"private display","Account ID":"private id"};
+  const runner={"Runner Roster Loc":0,"Runner Char Id":"DK","Runner Initial Base":0};
+  const field={"Fielder Roster Location":0,"Fielder Position":"P","Fielder Character":"DK"};
+  const pitch={"Pitch Type":"Charge",Contact:{"Ball Power":"1,024","First Fielder":field}};
+  const roster={RosterID:0,CharID:"DK","Offensive Stats":{Hits:1},"Defensive Stats":{"Batters Per Position":[{P:1}]}};
+  const data={GameID:"abc1","Away Roster 0":roster,"Previous Event":{RBI:1,Pitch:pitch,"Runner Batter":runner},
+    "Character Game Stats":{"Away Roster 0":roster},Events:[{RBI:1,Pitch:pitch,"Runner Batter":runner}]};
+  const injected=JSON.stringify(data,(_key,value)=>value && typeof value==="object" && !Array.isArray(value) ?
+    {...value,...identity}:value);
+  assert.deepEqual(attach.gameData(Buffer.from(injected)),data);
+  assert.throws(()=>attach.gameData(Buffer.from(JSON.stringify({Events:[{RBI:identity}]}))),/Invalid gameplay field type/);
+});
+
+async function waitFor(check,message) {
+  const deadline=Date.now()+1000;
+  while (!check() && Date.now()<deadline) await sleep(4);
+  assert.ok(check(),message);
+}
+
+function until(file) {
+  return waitFor(()=>fs.existsSync(file),"Expected local companion output.");
+}
+
+function monitor(t) {
+  const f=dirs(t), out=path.join(f.root,"monitor");
+  const local={closed:false,updates:[],ready:()=>true,config:kit.configuration(32600,1),
+    update(value){this.updates.push(value);},
+    close(){this.closed=true;}};
+  const options={side:"away",plan,hud:f.hud,"stats-dir":f.statDir,out};
+  return {...f,out,local,start:()=>attach.monitor(options,{...kit,open:async count=>{
+    assert.equal(count,1);
+    return local;
+  }})};
+}
+
+test("monitor rejects a new HUD before arming without emitting pad input",async t=>{
+  const f=monitor(t);
+  fs.writeFileSync(f.hud,"Old unparsed HUD");
+  const rejected=assert.rejects(f.start(),/changed before arming/);
+  await until(path.join(f.out,"ready.json"));
+  const ready=JSON.parse(fs.readFileSync(path.join(f.out,"ready.json"),"utf8"));
+  assert.equal(ready.port,32600);
+  assert.ok(ready.rioArgs.includes("DualShockUDPClient.Server.Entries=RioPractice:127.0.0.1:32600;"));
+  fs.writeFileSync(f.hud,"New unparsed HUD");
+  await rejected;
+  assert.deepEqual(f.local.updates,[]);
+  assert.equal(f.local.closed,true);
+});
+
+test("monitor strips player names, admits the opening, then rejects a different peer game",async t=>{
+  const f=monitor(t), {hud}=openingFixture(t);
+  const rejected=assert.rejects(f.start(),/Check the peer, plan and game ID/);
+  await until(path.join(f.out,"ready.json"));
+  put(path.join(f.out,"arm.json"),{side:"away",planHash:kit.planHash,unlisted:true,noGameMode:true,threeInnings:true,readyAtPlate:true});
+  await waitFor(()=>f.local.updates.length,"Expected arming to publish neutral input.");
+  put(f.hud,hud);
+  const projected=path.join(f.out,"hud.projected.jsonl");
+  await until(projected);
+  put(f.hud,{...hud,"Event Num":"0b","Num Outs During Play":0,
+    "Previous Event":{Pitch:{"In Strikezone":1,"Type of Swing":"None"},RBI:0,"Result of AB":"None"}});
+  await until(path.join(f.out,"opening.json"));
+  const opening=JSON.parse(fs.readFileSync(path.join(f.out,"opening.json"),"utf8"));
+  put(path.join(f.out,"peer.json"),{...opening,side:"home",gameIDHash:"f".repeat(64)});
+  await rejected;
+  const written=fs.readFileSync(projected,"utf8");
+  assert.doesNotMatch(written,/private-Away|private-Home|f8052abcde123/);
+  assert.equal(written.trim().split("\n").length,2);
+  assert.ok(f.local.updates.every(value=>value[0][0]===""));
+  assert.equal(f.local.closed,true);
+});
+
+test("monitor rejects a current HUD when pitch start was missed",async t=>{
+  const f=monitor(t), {hud}=openingFixture(t);
+  const rejected=assert.rejects(f.start(),/Expected 0a/);
+  await until(path.join(f.out,"ready.json"));
+  put(path.join(f.out,"arm.json"),{side:"away",planHash:kit.planHash,unlisted:true,noGameMode:true,threeInnings:true,readyAtPlate:true});
+  await waitFor(()=>f.local.updates.length,"Expected arming to publish neutral input.");
+  put(f.hud,{...hud,"Event Num":"0b"});
+  await rejected;
+  assert.equal(fs.existsSync(path.join(f.out,"opening.json")),false);
+  assert.ok(f.local.updates.every(value=>value[0][0]===""));
+  assert.equal(f.local.closed,true);
+});
+
+function boardFixture(t,side,reversed=false) {
+  const {root}=dirs(t);
+  const report=fixture();
+  Object.assign(report,{GameID:"aabb01",TagSetID:-1,"Game Hash":"a1","Code Hash":"b1",
+    "Gecko Code Versions":null,"Away Score":1,"Away Player":"synthetic-name","Home Player":"synthetic-peer"});
+  for (const event of report.Events) {
+    event["Away Score"]=1;
+    if (!event["Half Inning"]) {
+      const next=(event["Batter Roster Loc"]+1)%9;
+      event["Batter Roster Loc"]=next;
+      event["Runner Batter"]["Runner Roster Loc"]=next;
+    }
+  }
+  const hr=structuredClone(report.Events[0]);
+  Object.assign(hr,{"Away Score":0,"Result of AB":"HR",RBI:1,"Batter Roster Loc":0});
+  Object.assign(hr["Runner Batter"],{"Runner Roster Loc":0,"Runner Result Base":4});
+  report.Events.unshift(hr);
+  report.Events.forEach((event,i)=>Object.assign(event,{"Event Num":i,"Catcher Roster Loc":1}));
+  const positions=["P","C","1B","2B","3B","SS","LF","CF","RF"];
+  const stats=report["Character Game Stats"];
+  for (const [i,key] of kit.slots.entries()) {
+    const index=i%9, home=i>=9, position=positions[index];
+    Object.assign(stats[key],{Team:String(Number(home)),Captain:Number(index===0),Superstar:0});
+    Object.assign(stats[key]["Offensive Stats"],{Strikeouts:1,"Walks (4 Balls)":0});
+    Object.assign(stats[key]["Defensive Stats"],{
+      "Pitches Thrown":index===0?(home?28:27):0,Strikeouts:index===0?9:0,"Batters Walked":0,
+      "Batter Outs Per Position":[{[position]:9}],"Batters Per Position":[{[position]:home?10:8}]
+    });
+  }
+  Object.assign(stats["Away Roster 0"]["Offensive Stats"],{Hits:1,Homeruns:1,RBI:1});
+  const gameIDHash=createHash("sha256").update(report.GameID).digest("hex");
+  const planIds=watcher.plans(plan);
+  const script=planIds.map(id=>id ? id.split(".") : []);
+  const session=watcher.session(planIds), hud=[];
+  const boards=feed(report,planIds).map(({key,board})=>{
+    const event=report.Events[parseInt(key,10)];
+    const row={...report,...event,"Event Num":key,"Previous Event":event};
+    for (const [i,slot] of kit.slots.entries()) row[slot]={...stats[slot],"Fielding Position":positions[i%9]};
+    session.observe(row);
+    const character=positions.map(position=>({name:"filtered upstream",position}));
+    const player={1:{character},2:{character}};
+    session.sample({...board,
+      score_left:reversed?board.score_right:board.score_left,score_right:reversed?board.score_left:board.score_right,
+      game_id:BigInt("0x"+report.GameID).toString(),game_over:false,home_team:reversed?1:2,player});
+    hud.push(kit.project({...row,GameID:gameIDHash}));
+    return session.current;
+  });
+  const out=path.join(root,"board.projected.jsonl"), board=path.join(root,"local-board.jsonl");
+  const admission={side,gameIDHash,planHash:kit.planHash};
+  put(path.join(root,"opening.json"),admission);
+  put(path.join(root,"peer.json"),{...admission,side:side==="away"?"home":"away"});
+  put(path.join(root,"review.json"),{...admission,format:"mssb-controller-run-v1",status:"VERIFIED",script,rows:18,
+    events:report.Events.length,phases:hud.length,away:1,home:0});
+  const final=path.join(root,"final.projected.json"), hudFile=path.join(root,"hud.projected.jsonl");
+  put(final,attach.gameData(Buffer.from(JSON.stringify({...report,GameID:gameIDHash}))));
+  lines(hudFile,hud);
+  lines(board,boards);
+  return {opts:{run:root,plan,board,out},boards,hud,final,hudFile,gameIDHash};
+}
+
+function lines(file,rows) {
+  fs.writeFileSync(file,rows.map(row=>JSON.stringify(row)+"\n").join(""));
+}
+
+function peers(a,b) {
+  const cli=spawnSync(process.execPath,[require.resolve("../suite/runner/peers.cjs"),plan,
+    a.final,a.opts.out,b.final,b.opts.out,a.hudFile,b.hudFile],{encoding:"utf8"});
+  return {status:cli.status,result:JSON.parse(cli.stdout)};
+}
+
+test("frozen peer CLI verifies two projected boards and stops on a changed board value",t=>{
+  const a=boardFixture(t,"away"), b=boardFixture(t,"home",true);
+  const cli=spawnSync(process.execPath,[require.resolve("../tools/attach_pad.cjs"),"project-board","--run",a.opts.run,
+    "--plan",plan,"--board",a.opts.board,"--out",a.opts.out],{cwd:path.dirname(path.dirname(plan)),encoding:"utf8"});
+  assert.equal(cli.status,0,cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout),{scope:"Projected local board samples only",phases:110,missingSamples:0});
+  assert.equal(attach.projectBoard(b.opts,kit).missingSamples,0);
+  const checked=peers(a,b);
+  assert.equal(checked.status,0,JSON.stringify(checked.result.issues));
+  assert.equal(checked.result.status,"VERIFIED");
+  assert.equal(checked.result.machines[1].prsh.matchedMaps,110);
+  const output=fs.readFileSync(a.opts.out,"utf8");
+  assert.match(output,new RegExp(a.gameIDHash));
+  assert.doesNotMatch(output,/aabb01|synthetic|filtered/);
+  assert.throws(()=>attach.projectBoard(a.opts,kit),{code:"EEXIST"});
+
+  const changed=output.trimEnd().split("\n").map(line=>JSON.parse(line));
+  changed[0].board.score_left=8;
+  lines(a.opts.out,changed);
+  assert.equal(peers(a,b).result.status,"STOP");
+});
+
+test("projected samples keep missing starts, end slots or maps missing",t=>{
+  const a=boardFixture(t,"away"), b=boardFixture(t,"home");
+  a.boards.at(-1).board=null;
+  a.boards.at(-1).resultsScreenSeen=true;
+  delete a.boards[2].board.positions;
+  delete a.boards[3].board.pitcher_roster_index;
+  lines(a.opts.board,a.boards);
+  assert.equal(attach.projectBoard(a.opts,kit).missingSamples,1);
+  assert.equal(JSON.parse(fs.readFileSync(a.opts.out,"utf8").trimEnd().split("\n").at(-1)).board,null);
+  attach.projectBoard(b.opts,kit);
+  const checked=peers(a,b);
+  assert.equal(checked.status,2);
+  assert.equal(checked.result.status,"INCOMPLETE");
+  assert.equal(checked.result.machines[0].prsh.matchedStarts,55);
+  assert.equal(checked.result.machines[0].prsh.matchedEndSlots,53);
+  assert.equal(checked.result.machines[0].prsh.matchedMaps,108);
+  const other=path.join(a.opts.run,"missing-start.jsonl");
+  a.boards[0].board=null;
+  lines(a.opts.board,a.boards);
+  assert.equal(attach.projectBoard({...a.opts,out:other},kit).missingSamples,2);
+  assert.equal(peers({...a,opts:{...a.opts,out:other}},b).result.status,"INCOMPLETE");
+});
+
+test("projection rejects foreign, out-of-order, malformed or private board evidence before writing",t=>{
+  const f=boardFixture(t,"away");
+  for (const [edit,why] of [
+    [rows=>{rows[7].game="aa123";},/game, phase/],
+    [rows=>{rows[7].key=rows[6].key;},/game, phase/],
+    [rows=>{rows[7].id="ball";},/game, phase/],
+    [rows=>{rows.pop();},/every admitted HUD phase/],
+    [rows=>{rows[7].board.player={name:"synthetic account name"};},/private board field/],
+    [rows=>{rows[7].unexpected="private";},/private watch log field/],
+    [rows=>{rows[7].board.position=["P"];},/private board field/],
+    [rows=>{rows[7].board.positions[2]="P";},/positions disagree/],
+    [rows=>{rows[0].board.score_left=9;},/disagrees with the admitted game/],
+    [rows=>{rows[1].board.batter_roster_index=8;},/disagrees with the admitted game/],
+    [rows=>{rows[7].resultsScreenSeen=true;},/results-screen marker/]
+  ]) {
+    const rows=structuredClone(f.boards);
+    edit(rows);
+    lines(f.opts.board,rows);
+    assert.throws(()=>attach.projectBoard(f.opts,kit),why);
+    assert.equal(fs.existsSync(f.opts.out),false);
+  }
+  lines(f.opts.board,f.boards);
+  f.hud[1]["Previous Event"].RBI=99;
+  lines(f.hudFile,f.hud);
+  assert.throws(()=>attach.projectBoard(f.opts,kit),/HUD outcome disagrees/);
+  assert.equal(fs.existsSync(f.opts.out),false);
+});
+
+test("a previous or self-authored kit cannot attach a pad or create controller files",t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"rio-old-pad-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  assert.throws(()=>attach.verifyKit(dir),/neutral controller shutdown/);
+  fs.writeFileSync(path.join(dir,"SHA256SUMS"),"0".repeat(64)+"  runner/dsu.cjs\n");
+  assert.throws(()=>attach.verifyKit(dir),/neutral controller shutdown/);
+  const run=spawnSync(process.execPath,[require.resolve("../tools/attach_pad.cjs"),"setup",
+    "--config-dir",dir,"--game-settings-dir",dir,"--rosters-dir",dir,"--out",path.join(dir,"journal")],
+    {cwd:dir,encoding:"utf8"});
+  assert.equal(run.status,2);
+  assert.match(run.stderr,/neutral controller shutdown/);
+  assert.deepEqual(fs.readdirSync(dir),["SHA256SUMS"]);
+});

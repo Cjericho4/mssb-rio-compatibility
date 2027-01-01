@@ -1,0 +1,39 @@
+{
+  "format": "mssb-contact-baseline-v1",
+  "variants": {
+    "plain": {
+      "events": "c786646a826e18a78157dcd60f26c045c59a805e81fabb81f759dd92d32636ac",
+      "fingerprint": "a92609314b53de5e05e52fba865f8aaf0c944e1e63592314009908306861e485"
+    },
+    "grouped": {
+      "events": "824be73338d90886c6b3dd488bbf5f0c6dc41887520287f03b57951c28213fc6",
+      "fingerprint": "7809c57836971e5f32ec79c47ed15e515edfdd57da42b0935e527b4b299a93c9"
+    }
+  },
+  "differences": [
+    {
+      "pitch": 1,
+      "fields": [
+        "Horiz Angle",
+        "RNG1",
+        "RNG2"
+      ]
+    },
+    {
+      "pitch": 8,
+      "fields": [
+        "Horiz Angle",
+        "RNG1",
+        "RNG2"
+      ]
+    },
+    {
+      "pitch": 43,
+      "fields": [
+        "Horiz Angle",
+        "RNG1",
+        "RNG2"
+      ]
+    }
+  ]
+}

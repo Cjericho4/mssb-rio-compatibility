@@ -1,0 +1,227 @@
+{
+  "format": "mssb-three-innings-v2",
+  "innings": 3,
+  "mode": "broadcast",
+  "fixture": "",
+  "feature": "",
+  "comparison": "baseline",
+  "procedures": [],
+  "halves": [
+    {
+      "half": "Top 1",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "steps": [
+        {
+          "id": "take",
+          "target": "",
+          "script": {
+            "id": "take",
+            "area": "At the plate",
+            "title": "Called strike",
+            "setup": "Fresh count. Record the hitter and pitcher slots.",
+            "offense": "Keep the stick neutral. Do not swing.",
+            "defense": "Throw one centered pitch.",
+            "expect": "One strike. Same hitter. No contact or out.",
+            "signal": "called"
+          }
+        },
+        {
+          "id": "swing-k",
+          "target": "",
+          "script": {
+            "id": "swing-k",
+            "area": "At the plate",
+            "title": "Strikeout swinging",
+            "setup": "Establish two strikes first.",
+            "offense": "Swing early on strike three.",
+            "defense": "Vary speed. Finish in the zone.",
+            "expect": "Exactly one strikeout. Reset the count for the next hitter.",
+            "signal": "swingK"
+          }
+        },
+        {
+          "id": "forced-run",
+          "target": "",
+          "script": {
+            "id": "forced-run",
+            "area": "At the plate",
+            "title": "Bases-loaded walk",
+            "setup": "Load all three bases with walks. Record each slot.",
+            "offense": "Take four more pitches.",
+            "defense": "Pitch outside. Do not hit the batter.",
+            "expect": "One run and one RBI. Only the runner from third scores. Bases stay loaded.",
+            "signal": "loadedWalk"
+          }
+        }
+      ]
+    },
+    {
+      "half": "Bottom 1",
+      "optional": false,
+      "bat": "Home",
+      "field": "Away",
+      "steps": [
+        {
+          "id": "ball",
+          "target": "",
+          "script": {
+            "id": "ball",
+            "area": "At the plate",
+            "title": "Ball outside",
+            "setup": "Start at 0–0. Clear the inside lane.",
+            "offense": "Take. Stay away from the ball.",
+            "defense": "Bend one pitch outside the zone.",
+            "expect": "One ball. Hold runners and keep the same batter.",
+            "signal": "ball"
+          }
+        },
+        {
+          "id": "looking",
+          "target": "",
+          "script": {
+            "id": "looking",
+            "area": "At the plate",
+            "title": "Strikeout looking",
+            "setup": "No runners. Establish two called strikes.",
+            "offense": "Take the third strike.",
+            "defense": "Repeat the same pitch over the plate.",
+            "expect": "One out. Credit the pitcher. Advance the batting order once.",
+            "signal": "looking"
+          }
+        }
+      ]
+    },
+    {
+      "half": "Top 2",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "steps": [
+        {
+          "id": "scoreless",
+          "target": "",
+          "script": {
+            "id": "scoreless",
+            "area": "Score and broadcast",
+            "title": "Scoreless half",
+            "setup": "Empty bases. Start with zero outs.",
+            "offense": "Take strikeouts to end the half.",
+            "defense": "Throw strikes. Report outs after each hitter.",
+            "expect": "Three legal outs. Switch sides once. No run, stranded runner or fourth out.",
+            "signal": "quiet"
+          }
+        }
+      ]
+    },
+    {
+      "half": "Bottom 2",
+      "optional": false,
+      "bat": "Home",
+      "field": "Away",
+      "steps": [
+        {
+          "id": "miss",
+          "target": "",
+          "script": {
+            "id": "miss",
+            "area": "At the plate",
+            "title": "Swing and miss",
+            "setup": "Start with zero strikes.",
+            "offense": "Swing well before the ball reaches the plate.",
+            "defense": "Repeat a straight pitch.",
+            "expect": "Swing registered. Add a strike without a contact or base change.",
+            "signal": "miss"
+          }
+        },
+        {
+          "id": "swing-k",
+          "target": "",
+          "script": {
+            "id": "swing-k",
+            "area": "At the plate",
+            "title": "Strikeout swinging",
+            "setup": "Establish two strikes first.",
+            "offense": "Swing early on strike three.",
+            "defense": "Vary speed. Finish in the zone.",
+            "expect": "Exactly one strikeout. Reset the count for the next hitter.",
+            "signal": "swingK"
+          }
+        }
+      ]
+    },
+    {
+      "half": "Top 3",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "steps": [
+        {
+          "id": "take",
+          "target": "",
+          "script": {
+            "id": "take",
+            "area": "At the plate",
+            "title": "Called strike",
+            "setup": "Fresh count. Record the hitter and pitcher slots.",
+            "offense": "Keep the stick neutral. Do not swing.",
+            "defense": "Throw one centered pitch.",
+            "expect": "One strike. Same hitter. No contact or out.",
+            "signal": "called"
+          }
+        },
+        {
+          "id": "looking",
+          "target": "",
+          "script": {
+            "id": "looking",
+            "area": "At the plate",
+            "title": "Strikeout looking",
+            "setup": "No runners. Establish two called strikes.",
+            "offense": "Take the third strike.",
+            "defense": "Repeat the same pitch over the plate.",
+            "expect": "One out. Credit the pitcher. Advance the batting order once.",
+            "signal": "looking"
+          }
+        },
+        {
+          "id": "walk",
+          "target": "",
+          "script": {
+            "id": "walk",
+            "area": "At the plate",
+            "title": "Four-ball walk",
+            "setup": "Empty bases. Begin with zero balls.",
+            "offense": "Take each pitch.",
+            "defense": "Throw four outside pitches. Avoid the hitter.",
+            "expect": "The batter takes first. No hit or out. One walk per side of the matchup.",
+            "signal": "walk"
+          }
+        }
+      ]
+    },
+    {
+      "half": "Bottom 3",
+      "optional": true,
+      "bat": "Home",
+      "field": "Away",
+      "steps": [
+        {
+          "id": "looking",
+          "target": "",
+          "script": {
+            "id": "looking",
+            "area": "At the plate",
+            "title": "Strikeout looking",
+            "setup": "No runners. Establish two called strikes.",
+            "offense": "Take the third strike.",
+            "defense": "Repeat the same pitch over the plate.",
+            "expect": "One out. Credit the pitcher. Advance the batting order once.",
+            "signal": "looking"
+          }
+        }
+      ]
+    }
+  ]
+}

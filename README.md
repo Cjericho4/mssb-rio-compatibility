@@ -2,9 +2,31 @@
 
 [Architecture](https://mssb.coltonjbradshaw.com/developer/) · [Interactive REL study](https://mssb.coltonjbradshaw.com/developer/stats-rel/) · [Search the dependencies](https://mssb.coltonjbradshaw.com/developer/dependency-explorer/)
 
+## Plan a three-inning game
+
+**Public beta · Offline practice only.** [Download the runner](https://mssb.coltonjbradshaw.com/files/rio-practice-0.1.0-beta.1.zip) · [Start here](suite/START%20HERE.md) · [Open the test builder](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/) · [Review the results](https://mssb.coltonjbradshaw.com/developer/testing/#qualification)
+
+Use Node.js 22 or later, Project Rio 2.3.2 and your own US disc image. Extract the ZIP and run `node runner/setup.cjs` once in the extracted folder.
+The controller covers 12 play types. The reference plans exercise 11. Foul contact is experimental.
+Use the kit for offline checks. NetPlay, Stream Helper and OBS require separate tests.
+
+The public ZIP uses the [tested controller revision](https://github.com/Cjericho4/mssb-rio-compatibility/tree/c4b2a4eafd2afb0d4f55391dd0d22159d9fab825/suite).
+It generates the practice file on your computer and omits the experimental NetPlay controller.
+To rebuild it from a full Git checkout of this release, run `python3 suite/runner/bundle.py --beta rio-practice-0.1.0-beta.1.zip`.
+
+### Research tools in the source checkout
+
+[Open the gameplay test guide](suite/README.md). Choose one or more plays for each half. Print the instructions or save a plan for both operators. Check the two Rio reports and the Stream Helper feeds locally.
+
+[Check the controller connection](docs/attach-pad.md). Run the Mac check offline before you try the experimental paired controls. Keep the two-player result separate from a local practice game.
+
+[Verify the Stream Helper finish](docs/prsh-finish.md). Match the settled board and automatic box score to the decoded report. Keep the last live pitch separate.
+
 ## Build one feature for Gecko or game.rel
 
 [Start with the mod framework](mods/README.md). Write a pitch, contact, lineup or fielding handler in C. Build a guarded Gecko code for the original disc or a private image with a changed match module. Use the REL target when two events need shared state. The examples include an offline replay check for pitcher attribution across the DK swap.
+
+[Test a deliberate lineup fault](docs/mod-regression.md). Run a correct and a faulty build in each format. Check the two DK roster rows after a fielding swap.
 
 ## Repeat the official 2.3.2 control
 
