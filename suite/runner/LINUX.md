@@ -1,8 +1,8 @@
 # Run the controller test on Linux
 
-Use the same saved contact plan, US ISO, practice setup and verifier on all three systems.
-The runner builds the two-controller recording on the host.
-Rio reads it from `/profile/inputs.dtm` inside the container.
+**Automated execution (beta)** runs offline only.
+Save a plan from the [builder](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/) in the repository’s `suite` directory.
+Open a terminal there.
 Rio runs in a local Docker container with no network and no sound.
 Xvfb supplies a virtual screen. The Null backend does not record video.
 
@@ -12,11 +12,12 @@ Xvfb supplies a virtual screen. The Null backend does not record video.
 - A readable CPU sensor named Tctl or Package id 0. The run stops at 92 °C.
 - The official Linux Project Rio 2.3.2 AppImage, extracted to a folder.
 - A trusted local image with bash, xvfb-run, Xvfb, xauth and the libraries for Rio.
-- The extracted beta kit. Run `node runner/setup.cjs` once. See [setup instructions](../START%20HERE.md#prepare-the-practice-game-once).
+- Your US `GYQE01` ISO.
 
 Close any running instance of Rio. Use a private directory for the test.
 Use the same user ID in the container and on the host.
 Keep the disc and application separate from the output folder.
+Run `node runner/setup.cjs` once. See [setup instructions](../START%20HERE.md#prepare-the-practice-game-once).
 
 ## Select the runtime
 
@@ -39,9 +40,30 @@ Use a dedicated folder of trusted libraries only. The test host supplied libgpg-
 The launcher mounts the app, ISO and any extra libraries read-only.
 It mounts just the temporary profile for host writes. It deletes that profile at exit.
 
+## Run a saved plan
+
+First [select the runtime](#select-the-runtime). Use the saved filename in both commands.
+The example uses the default **Swings and bunts** export.
+
+```sh
+node runner/play.cjs --check --plan "mssb-three-innings-v1.json"
+```
+
+Require **Practice setup checksum matches**. Use a fresh output folder for each game.
+
+```sh
+node runner/play.cjs --plan "mssb-three-innings-v1.json" --rio "$RIO_ROOT" --disc "$DISC" \
+  --linux-image "$IMAGE_ID" --out "run-1" --report
+```
+
+Read `run-1/review.json`. Require **VERIFIED**.
+Use `run-1/decoded.private.json` in **Compare**. Keep that report on this computer.
+
 ## Replay the contact plan
 
-Open a terminal in the kit folder or the `suite` directory of the checkout.
+Use the same saved contact plan, US ISO, practice setup and verifier on all three systems.
+The runner builds the two-controller recording on the host.
+Rio reads it from `/profile/inputs.dtm` inside the container.
 Check the [plan and setup hashes](README.md#check-the-contact-plan).
 
 ```sh
