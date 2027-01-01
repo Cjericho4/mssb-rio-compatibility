@@ -1,4 +1,8 @@
 // Encode one US game module with the archive's 11-bit distance and 4-bit length.
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include <algorithm>
 #include <cstdint>
 #include <iostream>
@@ -25,6 +29,9 @@ struct Writer {
 };
 
 int main() {
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) < 0 || _setmode(_fileno(stdout), _O_BINARY) < 0) return 1;
+#endif
     std::vector<uint8_t> data(std::istreambuf_iterator<char>(std::cin), {});
     if (data.size() != 0x2220f8) return 1;
     const int n = static_cast<int>(data.size());

@@ -1,0 +1,185 @@
+{
+  "issue": 20,
+  "rio": "2.3.2",
+  "platform": "macOS arm64",
+  "renderer": "Null",
+  "network": "blocked",
+  "disc": "GYQE01-0",
+  "mode": "offline replay",
+  "innings": 3,
+  "reference": "replay/baseline.json",
+  "cases": [
+    {
+      "example": "pitches",
+      "target": "gecko",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "live": 57,
+        "replays": 1,
+        "totals": [
+          30,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          25,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "differences": [],
+      "code_bytes": 140,
+      "state_bytes": 144,
+      "guest_code_sha256": "f945a89e6dbb041462552df1ba3caed27f7f1e3eecc64c7d2f7f120418afdd41",
+      "source_sha256": "c9553295f4d6db90001bf523c72ac608ceea7f339092503d88c1322ef33a1ac4"
+    },
+    {
+      "example": "pitches",
+      "target": "rel",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "live": 57,
+        "replays": 1,
+        "totals": [
+          30,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          25,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "differences": [],
+      "code_bytes": 140,
+      "state_bytes": 144,
+      "guest_code_sha256": "f945a89e6dbb041462552df1ba3caed27f7f1e3eecc64c7d2f7f120418afdd41",
+      "source_sha256": "c9553295f4d6db90001bf523c72ac608ceea7f339092503d88c1322ef33a1ac4"
+    },
+    {
+      "example": "contact",
+      "target": "gecko",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "triples": 12
+      },
+      "differences": [],
+      "code_bytes": 120,
+      "state_bytes": 12,
+      "guest_code_sha256": "f5db75534b964fa885af12a7a239a822918ec6d2e2ad97676907689d3a82359a",
+      "source_sha256": "64a707faabd84070998c4af43bb22e6dbf8f1f2fe9d84acc3593bc204f54c1f4"
+    },
+    {
+      "example": "contact",
+      "target": "rel",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "triples": 12
+      },
+      "differences": [],
+      "code_bytes": 120,
+      "state_bytes": 12,
+      "guest_code_sha256": "f5db75534b964fa885af12a7a239a822918ec6d2e2ad97676907689d3a82359a",
+      "source_sha256": "64a707faabd84070998c4af43bb22e6dbf8f1f2fe9d84acc3593bc204f54c1f4"
+    },
+    {
+      "example": "attribution",
+      "target": "rel",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "contacts_by_pitcher": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          9,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "changes": 69
+      },
+      "differences": [],
+      "code_bytes": 276,
+      "state_bytes": 88,
+      "guest_code_sha256": "a8004aa0877ba95a937885cd230e9abcc451a26a512cf9571fc3addcf811f254",
+      "source_sha256": "4bb343b434123e82bc336c55450947c40f4c3a9d049b1f729e2045c06879ae39"
+    }
+  ],
+  "additional_pitch_controls": [
+    "gecko",
+    "rel"
+  ],
+  "repeated_outputs_identical": true,
+  "limits": [
+    "One controller movie",
+    "Existing event 2a field map delay",
+    "No reset, rendering, NetPlay or other game platforms tested"
+  ]
+}

@@ -100,15 +100,8 @@ def symbols(config):
             for name,section,off,size in re.findall(pattern, config.read_text(), re.M)}
 
 
-def attach(stock, obj, game):
-    from elftools.elf.elffile import ELFFile
-    verify(game=game)
+def reserve_module(stock):
     check(hashlib.sha1(stock).hexdigest() == "24a9d049c5620aa1dbc76aad7d3ed89ac06e01ac", "wrong game.rel")
-    config = game / "config/GYQE01"
-    syms = symbols(config / "game/symbols.txt")
-    pitcher = symbols(config / "symbols.txt")["PitcherStats_P1_P2"][1]
-    roster = symbols(config / "symbols.txt")["inMemRoster"][1]
-    check(pitcher == 0x803535c8 and roster == 0x80353be0, "DOL symbol moved")
     original = sections(stock)
     check(original[7:9] == [(0,0),(0,0)], "occupied observer sections")
     start = (struct.unpack_from(">I",stock,0x28)[0] + 31) & ~31
@@ -124,6 +117,54 @@ def attach(stock, obj, game):
             fixed += 1
         else:
             records[module].append((src, offset, kind, target, value))
+    return result, start, records, fixed
+
+
+def finish_module(stock, result, start, records, imp, hooks):
+    original = sections(stock)
+    check(imp + 16 <= len(stock), "mod exceeds REL capacity")
+    calls = {}
+    for name, (offset, entry) in hooks.items():
+        at = original[1][0] + offset
+        check(offset % 4 == 0 and 0 <= offset <= original[1][1]-4 and
+              stock[at:at+4] == bytes.fromhex("4e800020"), "expected return for " + name)
+        check(not any(s == 1 and offset <= o < offset+4 for group in records.values()
+                      for s,o,*_ in group), "return has relocation")
+        result[at:at+4] = bytes.fromhex("48000000")
+        records[3].append((1,offset,10,7,entry))
+        calls[name] = (at,start+entry)
+    loc = imp + 16
+    struct.pack_into(">II",result,0x24,loc,imp)
+    struct.pack_into(">I",result,0x48,loc)
+    for i,module in enumerate((3,0)):
+        PAIR.pack_into(result,imp+8*i,module,loc)
+        data = encode(records[module])
+        check(loc+len(data) <= len(stock), "REL would move game BSS")
+        result[loc:loc+len(data)] = data
+        loc += len(data)
+    check(len(result) == len(stock) and sections(result)[:7] == original[:7], "layout drift")
+    for delta in (0,0x2000):
+        before = linked(stock,MOD+delta,BSS+delta)
+        after = linked(result,MOD+delta,BSS+delta)
+        for at, dest in calls.values():
+            value = struct.unpack_from(">I",after,at)[0]
+            check(value == (0x48000000 | (dest-at)), "wrong observer entry")
+            after[at:at+4] = before[at:at+4]
+        for offset,size in original[1:6]:
+            check(after[offset:offset+size] == before[offset:offset+size], "stock content changed")
+    return calls, len(result)-loc
+
+
+def attach(stock, obj, game):
+    from elftools.elf.elffile import ELFFile
+    verify(game=game)
+    result, start, records, fixed = reserve_module(stock)
+    original = sections(stock)
+    config = game / "config/GYQE01"
+    syms = symbols(config / "game/symbols.txt")
+    pitcher = symbols(config / "symbols.txt")["PitcherStats_P1_P2"][1]
+    roster = symbols(config / "symbols.txt")["inMemRoster"][1]
+    check(pitcher == 0x803535c8 and roster == 0x80353be0, "DOL symbol moved")
     with obj.open("rb") as stream:
         elf = ELFFile(stream)
         check(elf.header.e_machine == "EM_PPC" and not elf.little_endian, "expected big-endian PowerPC")
@@ -160,40 +201,16 @@ def attach(stock, obj, game):
             else:
                 raise ValueError(f"unresolved symbol {symbol}")
             records[3].append((7,pos,kind,group,target))
-    calls = {}
+    hooks = {}
     for name, observer in HOOKS.items():
         section, off, size = syms[name]
-        offset = off+size-4
-        at = original[1][0]+offset
-        check(section == "text" and stock[at:at+4] == bytes.fromhex("4e800020"), "expected return")
-        check(not any(s == 1 and offset <= o < offset+4 for group in records.values()
-                      for s,o,*_ in group), "return has relocation")
-        result[at:at+4] = bytes.fromhex("48000000")
-        records[3].append((1,offset,10,7,table[observer]))
-        calls[name] = (at,start+table[observer])
-    imp = trace + TRACE_BYTES + LINEUP_BYTES
-    loc = imp + 16
-    struct.pack_into(">II",result,0x24,loc,imp)
-    struct.pack_into(">I",result,0x48,loc)
-    for i,module in enumerate((3,0)):
-        PAIR.pack_into(result,imp+8*i,module,loc)
-        data = encode(records[module])
-        check(loc+len(data) <= len(stock), "REL would move game BSS")
-        result[loc:loc+len(data)] = data
-        loc += len(data)
-    check(len(result) == len(stock) and sections(result)[:7] == original[:7], "layout drift")
-    for delta in (0,0x2000):
-        before = linked(stock,MOD+delta,BSS+delta)
-        after = linked(result,MOD+delta,BSS+delta)
-        for at, dest in calls.values():
-            value = struct.unpack_from(">I",after,at)[0]
-            check(value == (0x48000000 | (dest-at)), "wrong observer entry")
-            after[at:at+4] = before[at:at+4]
-        for offset,size in original[1:6]:
-            check(after[offset:offset+size] == before[offset:offset+size], "stock content changed")
+        check(section == "text", "unexpected hook section")
+        hooks[name] = (off + size - 4, table[observer])
+    calls, remaining = finish_module(stock, result, start, records,
+                                     trace + TRACE_BYTES + LINEUP_BYTES, hooks)
     return result, {"module":MOD, "bss":BSS, "trace":MOD+trace, "code":MOD+start,
                     "code_bytes":len(text), "trace_bytes":TRACE_BYTES, "lineup_bytes":LINEUP_BYTES, "rel_bytes":len(result),
-                    "prelinked_halfwords":fixed, "space_left":len(result)-loc,
+                    "prelinked_halfwords":fixed, "space_left":remaining,
                     "return_sites":{k:MOD+v[0] for k,v in calls.items()},
                     "destinations":{k:MOD+v[1] for k,v in calls.items()}}
 
@@ -221,7 +238,7 @@ def disc_parts(src):
     raise ValueError("missing game archive")
 
 
-def build_image(game, disc, obj, pack, dest):
+def transform_image(game, disc, transform, pack, dest):
     import importlib.util
     import shutil
     check(hashlib.sha256((game/"decompress.py").read_bytes()).hexdigest() ==
@@ -237,7 +254,10 @@ def build_image(game, disc, obj, pack, dest):
             return codec.ArchiveDecompressor(blob, 11, 4, length).decompress()[:length]
 
         stock = unpack(archive[start:start+capacity])
-        observed, info = attach(stock,obj,game)
+        observed, info = transform(stock)
+        if observed is None:
+            check(dest is None, "expected a modified module")
+            return info
         data = subprocess.run([pack.resolve()],input=observed,stdout=subprocess.PIPE,check=True).stdout
         check(len(data) <= capacity, "archive growth")
         replacement = data.ljust(capacity,b"\0")
@@ -260,6 +280,10 @@ def build_image(game, disc, obj, pack, dest):
                 check(buf == out.read(len(buf)), "unexpected output bytes")
     return dict(info, packed_bytes=len(data), capacity=capacity,
                 observer_sha256=hashlib.sha256(observed).hexdigest())
+
+
+def build_image(game, disc, obj, pack, dest):
+    return transform_image(game, disc, lambda stock: attach(stock, obj, game), pack, dest)
 
 
 if __name__ == "__main__":
