@@ -226,6 +226,78 @@ test("monitor rejects a current HUD when pitch start was missed",async t=>{
   assert.equal(f.local.closed,true);
 });
 
+// File times in whole hours tie with each other and trail Date.now, like a coarse kernel clock.
+function coarseFileClock(t) {
+  const tick=3600n*1000000000n;
+  for (const name of ["lstatSync","fstatSync"]) {
+    const read=fs[name];
+    t.mock.method(fs,name,(...args)=>{
+      const s=read(...args);
+      if (typeof s?.mtimeNs==="bigint") for (const key of ["mtimeNs","ctimeNs"]) s[key]-=s[key]%tick;
+      return s;
+    });
+  }
+}
+
+test("monitor admits a HUD in the same file clock tick as arming, then rejects a stale one",async t=>{
+  coarseFileClock(t);
+  const f=monitor(t), {hud}=openingFixture(t);
+  const rejected=assert.rejects(f.start(),/predates arming/);
+  await until(path.join(f.out,"ready.json"));
+  put(path.join(f.out,"arm.json"),{side:"away",planHash:kit.planHash,unlisted:true,noGameMode:true,threeInnings:true,readyAtPlate:true});
+  await waitFor(()=>f.local.updates.length,"Expected arming to publish neutral input.");
+  put(f.hud,hud);
+  const projected=path.join(f.out,"hud.projected.jsonl");
+  await until(projected);
+  const stale=path.join(f.root,"stale.json");
+  put(stale,{...hud,"Event Num":"0b","Num Outs During Play":0,
+    "Previous Event":{Pitch:{"In Strikezone":1,"Type of Swing":"None"},RBI:0,"Result of AB":"None"}});
+  fs.utimesSync(stale,new Date(0),new Date(0));
+  fs.renameSync(stale,f.hud);
+  await rejected;
+  assert.equal(fs.readFileSync(projected,"utf8").trim().split("\n").length,1);
+  assert.equal(fs.existsSync(path.join(f.out,"opening.json")),false);
+  assert.equal(f.local.closed,true);
+});
+
+test("monitor rejects a HUD change during arming even when file times tie",async t=>{
+  coarseFileClock(t);
+  const f=monitor(t);
+  fs.writeFileSync(f.hud,"Old unparsed HUD");
+  fs.utimesSync(f.hud,new Date(0),new Date(0));
+  f.local.ready=()=>{
+    fs.writeFileSync(f.hud,"New unparsed HUD");
+    return true;
+  };
+  const rejected=assert.rejects(f.start(),/changed before arming/);
+  await until(path.join(f.out,"ready.json"));
+  put(path.join(f.out,"arm.json"),{side:"away",planHash:kit.planHash,unlisted:true,noGameMode:true,threeInnings:true,readyAtPlate:true});
+  await rejected;
+  assert.deepEqual(f.local.updates,[]);
+  assert.equal(f.local.closed,true);
+});
+
+test("the HUD read is the one checked against arming",t=>{
+  const f=dirs(t), stale=path.join(f.root,"stale.json");
+  put(f.hud,{GameID:"fa123"});
+  const since=fs.lstatSync(f.hud,{bigint:true}).mtimeNs;
+  assert.equal(attach.newHud(f.hud,undefined,since).data.GameID,"fa123");
+  assert.throws(()=>attach.newHud(f.hud,undefined,since+1n),/predates arming/);
+  put(stale,{GameID:"bad13"});
+  fs.utimesSync(stale,new Date(0),new Date(0));
+  const read=fs.lstatSync;
+  let swapped=false;
+  t.mock.method(fs,"lstatSync",(...args)=>{
+    const s=read(...args);
+    if (!swapped) {
+      swapped=true;
+      fs.renameSync(stale,f.hud);
+    }
+    return s;
+  });
+  assert.throws(()=>attach.newHud(f.hud,undefined,since),/predates arming/);
+});
+
 function boardFixture(t,side,reversed=false) {
   const {root}=dirs(t);
   const report=fixture();
