@@ -17,6 +17,16 @@ from sources import verify
 ROOT = Path(__file__).resolve().parents[1]
 SDK = ROOT / "mods"
 HOOKS = {
+    "mssb_lineup": (
+        "newPitch",
+        0x8069E48C,
+        "35e2b012d50752964619329901094e51f51bc95c23d3db3a616a9e5a477fc2ba",
+    ),
+    "mssb_defense": (
+        "pauseMenu_resumeAfterLineupChange",
+        0x806ECF6C,
+        "ba3f1064134ff990261ba63500d934a2f34564ff0f485e39da57e4c9d377d45f",
+    ),
     "mssb_pitch": (
         "incrementPitchCount",
         0x806B9C08,
@@ -28,7 +38,8 @@ HOOKS = {
         "86f5d88754c7c16aaae7dc73afded1266b0a9b16ac4e2d0f566f59bd5e226664",
     ),
 }
-IMPORTS = {"g_GameLogic", "g_Stats", "g_Ball", "g_Batter"}
+ROSTER = ("bss", 0x80353BE0, 0xB40)
+IMPORTS = {"pauseControl", "g_GameLogic", "g_Stats", "g_Ball", "g_Batter"}
 STUB = struct.Struct(">6I")
 
 
@@ -79,7 +90,7 @@ def read_object(stream, symbols):
         for s in tab.iter_symbols()
         if s["st_shndx"] == index and s.name in HOOKS and s["st_info"]["type"] == "STT_FUNC"
     }
-    check(handlers, "no event registered. Use MSSB_PITCH or MSSB_CONTACT")
+    check(handlers, "no event registered. See the event macros in mods/include")
     check(
         {s.name for s in elf.iter_sections() if s["sh_flags"] & 2 and s.data_size} == {".text", ".bss"},
         "use only code and ModState. Static data and constant pools are unsupported",
@@ -117,9 +128,13 @@ def read_object(stream, symbols):
             kind = ref["r_info_type"]
             pos = ref["r_offset"]
             check(
-                name in IMPORTS and sym["st_shndx"] == "SHN_UNDEF" and kind in (4, 6),
+                (name in IMPORTS or name == "inMemRoster")
+                and sym["st_shndx"] == "SHN_UNDEF"
+                and kind in (4, 6),
                 f"unsupported reference {name!r} (relocation {kind}). Use inline code and SDK events",
             )
+            if name == "inMemRoster":
+                check(symbols.get(name) == ROSTER, "unexpected roster layout")
             group, base, size = symbols[name]
             check(
                 group == "bss"
@@ -128,7 +143,12 @@ def read_object(stream, symbols):
                 and pos + 2 <= text.data_size,
                 f"invalid game data reference {name}",
             )
-            refs.append((prefix + pos, kind, base + ref["r_addend"]))
+            value = base + ref["r_addend"]
+            if name == "inMemRoster":
+                # The roster lives in the main program, outside the relocated module.
+                rel.write_relocation(code, prefix + pos, kind, value, 0)
+            else:
+                refs.append((prefix + pos, kind, value))
     return Feature(bytes(code), n, entries, tuple(refs))
 
 
@@ -146,6 +166,7 @@ def compile_feature(source, game, work, symbols):
             "powerpc-freestanding-eabihf",
             "-mcpu=750",
             "-O2",
+            "-fno-unroll-loops",
             "-g0",
             "-ffreestanding",
             "-fno-stack-protector",
@@ -244,6 +265,7 @@ def attach_feature(stock, feature, sites):
 def build(source, game, target, disc, output):
     verify(game=game)
     symbols = rel.symbols(game / "config/GYQE01/game/symbols.txt")
+    symbols["inMemRoster"] = rel.symbols(game / "config/GYQE01/symbols.txt").get("inMemRoster")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         feature = compile_feature(source, game, work, symbols)

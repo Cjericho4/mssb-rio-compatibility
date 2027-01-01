@@ -17,7 +17,9 @@ import mod_replay
 from mac_probe import REGIONS
 
 FIXTURE = ROOT / "tests/mod_fixture"
-SYMBOLS = {name: ("bss", REGIONS[name] - rel.BSS, 4) for name in mod.IMPORTS}
+ADDRESSES = {**REGIONS, "pauseControl": rel.BSS + 0x34C90}
+SYMBOLS = {name: ("bss", ADDRESSES[name] - rel.BSS, 4) for name in mod.IMPORTS}
+SYMBOLS["inMemRoster"] = mod.ROSTER
 DEPS = all(importlib.util.find_spec(name) for name in ("unicorn", "elftools", "ziglang"))
 
 
@@ -81,6 +83,31 @@ class Packaging(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "lost a pitch"):
             mod_replay.check_events("pitches", [[2] + [0] * 35], report, data)
 
+    def test_defense_requires_exactly_one_committed_snapshot(self):
+        roster = [[i % 9, 2, int(i % 9 == 0)] for i in range(18)]
+
+        def frame(swapped):
+            return {
+                key: {"Fielding Position": swapped.get(i, i % 9)}
+                for i, key in enumerate(mod_replay.study.ROWS)
+            }
+
+        opening = frame({})
+        after = frame({9: 2, 11: 0})
+        frames = [opening] * 5 + [after]
+        expected = [
+            int.from_bytes(bytes([char, slot, after[k]["Fielding Position"], captain]), "big")
+            for k, (slot, char, captain) in zip(mod_replay.study.ROWS, roster, strict=True)
+        ]
+
+        def observe(rows):
+            return mod_replay.check_rosters("defense", rows, {}, {"players": roster}, frames)
+
+        self.assertEqual(observe([expected])["moved_home_slots"], [0, 2])
+        for rows in ([], [expected, expected], [list(reversed(expected))]):
+            with self.assertRaises(ValueError):
+                observe(rows)
+
     def test_invalid_layout(self):
         with self.assertRaisesRegex(ValueError, "addressing range"):
             mod.entry_stub(0, 24, 32776)
@@ -125,6 +152,7 @@ class Compiled(unittest.TestCase):
             code = payload
         self.cpu = u = Uc(UC_ARCH_PPC, UC_MODE_BIG_ENDIAN | UC_MODE_PPC32)
         u.mem_map(0x80000000, 0x10000)
+        u.mem_map(0x80350000, 0x10000)
         u.mem_map(self.base, 0x10000)
         u.mem_map(0x80880000, 0x20000)
         u.mem_write(self.base, code)
@@ -151,14 +179,21 @@ class Compiled(unittest.TestCase):
         stop = 0x80000200
         self.cpu.reg_write(UC_PPC_REG_LR, stop)
         self.writes.clear()
-        self.cpu.emu_start(self.base + self.feature.entries[event], stop, count=200)
+        self.cpu.emu_start(self.base + self.feature.entries[event], stop, count=8000)
         self.assertEqual(self.cpu.reg_read(UC_PPC_REG_PC), stop)
         self.assertEqual(self.cpu.reg_read(UC_PPC_REG_LR), stop)
         self.assertEqual(self.cpu.reg_read(UC_PPC_REG_1), 0x80008000)
         self.assertEqual({r: self.cpu.reg_read(r) for r in preserved}, preserved)
-        # The pinned compiler saves the back chain and r31 in a 16-byte frame.
+        # The PowerPC ABI reserves the linkage word at incoming SP + 4 for LR.
+        if (0x80008004, 4) in self.writes:
+            self.assertIn(event, ("mssb_lineup", "mssb_defense"))
+            self.assertEqual(self.cpu.mem_read(0x80008004, 4), struct.pack(">I", stop))
+            self.writes.remove((0x80008004, 4))
         stack = [(a, n) for a, n in self.writes if a < 0x80008000]
-        self.assertIn(stack, ([], [(0x80007FF0, 4), (0x80007FFC, 4)]))
+        if event in ("mssb_lineup", "mssb_defense"):
+            self.assertTrue(all(0x80007E00 <= a and a + n <= 0x80008000 for a, n in stack))
+        else:
+            self.assertIn(stack, ([], [(0x80007FF0, 4), (0x80007FFC, 4)]))
         self.writes = [(a, n) for a, n in self.writes if (a, n) not in stack]
         for addr, size in self.writes:
             self.assertTrue(
@@ -168,7 +203,7 @@ class Compiled(unittest.TestCase):
         return list(struct.unpack(f">{n // 4}I", self.cpu.mem_read(self.state, n)))
 
     def put(self, name, offset, fmt, *values):
-        self.cpu.mem_write(REGIONS[name] + self.delta + offset, struct.pack(">" + fmt, *values))
+        self.cpu.mem_write(ADDRESSES[name] + self.delta + offset, struct.pack(">" + fmt, *values))
 
     def pitch(self, side, slot, replay):
         self.put("g_GameLogic", 16, "I", side)
@@ -183,6 +218,118 @@ class Compiled(unittest.TestCase):
         self.put("g_Ball", 0x1B4C, "II", 0xAAFF8001, 0xABCDE002)
         self.put("g_Ball", 0x1B64, "H", 0xFFFF)
         return self.invoke("mssb_contact")
+
+    def roster(self, team_zero_home=0):
+        self.put("g_GameLogic", 0, "I", team_zero_home)
+        self.put("g_GameLogic", 0x129, "BBB", 1, 0, 1)
+        self.put("pauseControl", 0x1D1, "BB", 3, 3)
+        self.put("pauseControl", 0x260, "B", 1)
+        for side in range(2):
+            team = side ^ team_zero_home
+            self.put("g_GameLogic", 0xF4 + 4 * team, "I", side)
+            self.put("g_GameLogic", 60 + 80 * side, "I", 0)
+            for slot in range(9):
+                char = 2 if slot < 3 else 10 * side + slot
+                self.cpu.mem_write(
+                    mod.ROSTER[1] + 160 * (9 * team + slot) + 0x24, struct.pack(">H", char)
+                )
+                self.put("g_GameLogic", 68 + 80 * side + 8 * slot, "II", slot, slot)
+
+    def test_lineup_both_team_orders(self):
+        for name, event in (("lineup", "mssb_lineup"), ("defense", "mssb_defense")):
+            for target, delta in (("rel", 0x2000), ("gecko", 0)):
+                for home in (0, 1):
+                    self.start(name, target, delta)
+                    self.roster(home)
+                    expected = [
+                        int.from_bytes(bytes((2 if i < 3 else 10 * s + i, i, i, int(i == s))), "big")
+                        for s in range(2)
+                        for i in range(9)
+                    ]
+                    self.assertEqual(self.invoke(event), expected)
+                    for obj, offset, fmt, value in [
+                        ("g_Stats", 54, "B", 1),
+                        ("g_GameLogic", 0, "I", 2),
+                        ("g_GameLogic", 0x129, "B", 0),
+                        ("g_GameLogic", 0x11E, "B", 11),
+                        ("g_GameLogic", 0x14F, "B", 1),
+                        ("g_GameLogic", 0x127, "B", 1),
+                        ("g_GameLogic", 0x121, "B", 1),
+                        ("g_GameLogic", 68, "I", 10),
+                        ("g_GameLogic", 68, "I", 1),
+                        ("g_GameLogic", 60, "I", 4),
+                        ("g_GameLogic", 76 + 4, "I", 2),
+                        ("g_GameLogic", 0xF4, "I", 9),
+                        ("g_GameLogic", 68 + 80 + 8 * 8 + 4, "I", 9),
+                    ] + (
+                        []
+                        if name == "lineup"
+                        else [
+                            ("pauseControl", 0x1D1, "B", 2),
+                            ("pauseControl", 0x1D2, "B", 2),
+                            ("pauseControl", 0x260, "B", 0),
+                            ("g_GameLogic", 0x12B, "B", 0),
+                        ]
+                    ):
+                        address = ADDRESSES[obj] + delta + offset
+                        old = bytes(self.cpu.mem_read(address, struct.calcsize(fmt)))
+                        self.put(obj, offset, fmt, value)
+                        self.assertEqual(self.invoke(event), expected)
+                        self.assertEqual(self.writes, [], (obj, offset))
+                        self.cpu.mem_write(address, old)
+
+    def test_no_baseline_or_invalid_player(self):
+        self.start("players", "rel")
+        self.roster()
+        self.assertEqual(self.invoke("mssb_defense")[:2], [0, 1])
+        self.assertEqual(self.invoke("mssb_lineup")[:2], [0, 1])
+        self.start("players", "rel")
+        self.roster()
+        self.cpu.mem_write(mod.ROSTER[1] + 0x24, struct.pack(">H", 54))
+        self.assertEqual(self.invoke("mssb_lineup"), [0] * 42)
+        self.assertEqual(self.writes, [])
+
+    def test_off_mound_exchange_and_captain_conflict(self):
+        self.start("players", "rel")
+        self.roster()
+        self.invoke("mssb_lineup")
+        self.put("g_GameLogic", 80, "I", 2)
+        self.put("g_GameLogic", 88, "I", 1)
+        self.assertEqual(self.invoke("mssb_defense")[20:24], [18, 0, 6, 2])
+        self.put("g_GameLogic", 0xF4, "I", 1)
+        self.assertEqual(self.invoke("mssb_lineup")[:2], [2, 1])
+
+    def test_players_commit_once_and_reject_drift(self):
+        self.start("players", "rel", 0x2000)
+        self.roster(1)
+        initial = self.invoke("mssb_lineup")
+        self.assertEqual(initial[0:2] + initial[20:24], [1, 0, 18, 0, 0, 0])
+        self.assertEqual(self.invoke("mssb_lineup"), initial)
+        self.assertEqual(self.writes, [])
+        self.put("g_GameLogic", 68, "IIII", 1, 1, 0, 0)
+        moved = self.invoke("mssb_lineup")
+        self.assertEqual(moved[0:4], [2, 0, 0x02010001, 0x02000100])
+        self.assertEqual(moved[20:24], [18, 3, 0, 0])
+        self.put("g_GameLogic", 60 + 80, "I", 2)
+        self.put("g_GameLogic", 72 + 80, "I", 2)
+        self.put("g_GameLogic", 88 + 80, "I", 0)
+        self.put("pauseControl", 0x1D2, "B", 2)
+        self.assertEqual(self.invoke("mssb_defense"), moved)
+        self.put("pauseControl", 0x1D2, "B", 3)
+        swap = self.invoke("mssb_defense")
+        self.assertEqual(swap[20:24], [18, 3, (1 << 9) | (1 << 11), 2])
+        self.assertEqual(self.invoke("mssb_defense"), swap)
+        self.assertEqual(self.invoke("mssb_lineup"), swap)
+        self.assertEqual(self.writes, [])
+        self.put("g_GameLogic", 16, "I", 1)
+        self.assertEqual(self.invoke("mssb_pitch")[35], 1)
+        self.put("g_GameLogic", 68, "IIII", 0, 0, 1, 1)
+        self.cpu.mem_write(mod.ROSTER[1] + 160 * 8 + 0x24, struct.pack(">H", 4))
+        held = self.invoke("mssb_lineup")
+        self.assertEqual(held[:2], [3, 1])
+        self.assertEqual(held[2:24], swap[2:24])
+        self.assertEqual(self.invoke("mssb_pitch"), held)
+        self.assertEqual(self.invoke("mssb_lineup"), held)
 
     def test_pitch_matrix(self):
         for target, delta in [("gecko", 0), ("rel", 0), ("rel", 0x2000)]:
