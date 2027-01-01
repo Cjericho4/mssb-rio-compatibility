@@ -6,6 +6,7 @@ const {isDeepStrictEqual} = require("node:util");
 const script = ["slap","charge","forced-run","bunt","forced-run","take"].map(id=>[id]);
 const setup = "569fd9ec6ad4157ce2850ec2df73d90b76663be1602b139e600fb81fdb602b87";
 const expected = "deb879c32b304438fffe4d9c9b530f4fa86f18e16053e428c6802d087f76e04d";
+const homerExpected = "db793a2fd3fcd71750cdb806cd062d5fb38ad48d4b5e6b6d269297eb1e3434de";
 const packet = Buffer.from([0,0x40,0,0,128,128,128,128]);
 const stride = packet.length * 2;
 const padEnd = 3600;
@@ -45,13 +46,26 @@ function encode({polls,ports}) {
   return file;
 }
 
+function homerInputs() {
+  const ports=require("./contact-inputs.json").ports.map(port=>port.filter(([start])=>start<=2021));
+  ports[0].push([2164,142,2,128]);
+  // Only the pitching side taps A after the opening swing. Boundaries count polls per pad.
+  let start=2916;
+  for (const [half,end] of [9366,15876,22386,28896,35406,41916].entries()) {
+    for (let poll=start;poll<end;poll+=30) ports[1-half%2].push([poll,12,2,128]);
+    start=end;
+  }
+  return {polls:45000,ports};
+}
+
 function buildMovie(plan,setupHash) {
-  if (!supported(plan)) return null;
+  const homer=!plan.separate.length && isDeepStrictEqual(plan.script.map(h=>h.map(s=>s.id)),[["homer"],[],[],[],[],[]]);
+  if (!homer && !supported(plan)) return null;
   if (setupHash!==setup) throw Error("Practice setup differs from the contact recording");
-  const file = encode(require("./contact-inputs.json"));
-  if (createHash("sha256").update(file).digest("hex")!==expected)
-    throw Error("Contact input checksum mismatch");
+  const file = encode(homer ? homerInputs() : require("./contact-inputs.json"));
+  if (createHash("sha256").update(file).digest("hex")!==(homer ? homerExpected : expected))
+    throw Error("Controller input checksum mismatch");
   return file;
 }
 
-module.exports={buildMovie,encode,supported,expected};
+module.exports={buildMovie,encode,supported,expected,homerExpected};

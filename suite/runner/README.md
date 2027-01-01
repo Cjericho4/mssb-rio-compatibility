@@ -18,6 +18,11 @@ The runner uses a fresh profile, two controllers, single-core emulation and the 
 It requests 3× speed. It does not record video or use a NetPlay account.
 On Windows, the launcher does not block network access at the OS level.
 
+The source checkout also has an [experimental solo home run replay](../../docs/plate-experiments.md#replay-the-solo-home-run).
+Use `--experimental --plan plans/experimental-homer.json` with `runner/play.cjs`.
+Compare those games with `runner/check-homer.cjs` and their `review.json` files.
+The commands below apply to the six-play contact plan.
+
 ## Check the contact plan
 
 The default [Swings and bunts](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/?plan=slap,charge,forced-run,bunt,forced-run,take) export is `mssb-three-innings-v1.json`.
@@ -130,7 +135,7 @@ Run the contact command twice. Use `linux-1` and `linux-2` for the output folder
 
 ## Check one game
 
-A completed movie run writes `review.json` and `repeat.json`.
+A completed contact movie run writes `review.json` and `repeat.json`.
 A **VERIFIED** review confirms that the scheduled plays occurred in that game.
 Compare one receipt with the saved reference. Adjust the folder name.
 

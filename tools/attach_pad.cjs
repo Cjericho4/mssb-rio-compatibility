@@ -16,7 +16,7 @@ const roots=["config-dir","game-settings-dir","rosters-dir"];
 const roles=["away","home"];
 const rosterNames=["Practice Away.json","Practice Home.json"];
 const revision="GYQE01r0.ini";
-const sourceDigest="2077e291fa01f5ba423cf958f9db27e563f1f9c4faf5aa74fef1d82a8baa79c3";
+const sourceDigest="5a0cabf992509a53852e98a446eee8c82bf61373945a6a39ae2404b801075336";
 const limit=16*1024*1024;
 const stamp=s=>s && [s.dev,s.ino,s.mtimeNs,s.ctimeNs,s.size].join("/");
 const identity=s=>[s.dev,s.ino].join("/");
