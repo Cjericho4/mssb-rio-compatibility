@@ -20,8 +20,13 @@ At a possible finish, the watcher requests a board update immediately.
 If the results screen follows a live sample from the same game and phase, the watcher keeps that live sample.
 The field `resultsScreenSeen` identifies this transition. The results screen alone cannot supply a live sample.
 It waits for the HUD folder to appear. It stops when that folder disappears.
-For a persistent profile, press Ctrl+C after the last play.
-A capture alone cannot confirm a completed game.
+For a persistent profile, leave the watcher running after the last play.
+It stops after 65 seconds without a new HUD phase. Then check that the log includes the last phase.
+Record the exit status and any error output. Investigate each nonzero exit.
+On Windows, record the Node exit code separately from the PowerShell exit code.
+After Ctrl+C, PowerShell can return 1 even when Node returns 0.
+The watcher records samples. Use the peer check to verify them.
+For an automatic NetPlay finish receipt, keep Stream Helper open through the separate 120-second finish check.
 
 The watcher accepts v1 plans and ordered v2 plans.
 It prints all plays for the half. Dots separate the play IDs in the log.
@@ -77,18 +82,25 @@ Keep independent captures. The checker cannot identify a copied file or prove wh
 - `INCOMPLETE` (2) means a required input or observation is missing.
 - `STOP` (1) means the evidence conflicts or cannot be read. Inspect the first issue.
 
-When you supply HUD paths, the check requires both PRSH roster slots at every pitch end
-and all 18 positions in every PRSH and HUD phase, including the final phase.
+When you supply HUD paths, the source check requires the full board state at each pitch start and end.
+It also requires all 18 positions in every PRSH and HUD phase, including the final phase.
 The result shows the available match counts. A missing required value gives `INCOMPLETE`.
 A conflicting value gives `STOP`.
-Use the pitch-start scope to check starts independently when the capture lacks end slots or phase maps.
+Omit the HUD paths for a pitch-start check if the capture lacks end fields or phase maps.
+The checker still rejects conflicts in the supplied end fields.
 
 Check the score in away, home order. Pitch numbers start at 1. HUD phase keys start at 0a.
 The final check tracks runners, scorers, batting rotation and pitching changes by team and roster slot.
 The batting order shows the observed cycle. The report cannot prove the intended lineup.
-The checker compares each pitch start with its own PRSH count, scores, batter, pitcher and occupied bases.
-It checks the batter and pitcher at each available end sample.
-It uses the PRSH home side for reversed scoreboards. Older logs assume the away score is on the left.
+For each pitch, compare the start (`a`) and end (`b`) samples with the same event.
+Both samples must match its inning, half, outs, balls, strikes, occupied bases, batter slot and pitcher slot.
+The start score must match the score before the play.
+The end score can show the score before the play or the full score after it.
+The checker verifies the next event's score against the runners who scored.
+For the last pitch, it uses the verified final score instead. This includes a walk-off.
+An intermediate run total fails. A valid end sample cannot confirm when the display changed.
+Check the final scoreboard and automatic box score separately.
+The checker uses the PRSH home side for reversed scoreboards. Older logs assume the away score is on the left.
 
 The HUD check validates all 18 slots, both field maps, pitching and catching positions,
 recorded fielders and position totals. It compares each map with the corresponding PRSH map.

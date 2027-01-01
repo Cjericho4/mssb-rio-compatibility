@@ -17,7 +17,7 @@ const plan = require.resolve("../suite/calibration.json");
 const ids = plans(plan);
 const positions = ["P","C","2B","1B","3B","SS","LF","CF","RF"];
 
-function sample(single=false) {
+function sample(single=false,walkoff=false) {
   const r=fixture();
   Object.assign(r,{Netplay:Number(!single),TagSetID:-1,"Gecko Code Versions":null,
     "Game Hash":"ab","Code Hash":"cd","Away Player":"private text","Away Score":1});
@@ -47,6 +47,21 @@ function sample(single=false) {
       "Batters Per Position":[n===9||n===11?{[positions[slot]]:1,[pos]:9}:{[pos]:n<9?8:10}]});
   }
   Object.assign(stats["Away Roster 2"]["Offensive Stats"],{Hits:1,Homeruns:1,RBI:1});
+  if (walkoff) {
+    const single=r.Events.at(-2), homer=r.Events.at(-1);
+    single["Result of AB"]="Single";
+    single["Runner Batter"]["Runner Result Base"]=1;
+    Object.assign(homer,{"Batter Roster Loc":0,"Result of AB":"HR",RBI:2,Strikes:0,"Num Outs During Play":0,
+      "Runner 1B":{...single["Runner Batter"],"Runner Initial Base":1,"Runner Result Base":4}});
+    Object.assign(homer["Runner Batter"],{"Runner Roster Loc":0,"Runner Result Base":4,"Out Type":"None"});
+    r["Home Score"]=2;
+    Object.assign(stats["Home Roster 8"]["Offensive Stats"],{Hits:1,Strikeouts:0});
+    Object.assign(stats["Home Roster 0"]["Offensive Stats"],{Hits:1,Homeruns:1,RBI:2});
+    stats["Away Roster 0"]["Defensive Stats"].Strikeouts=8;
+    for (const [slot,pos] of positions.entries()) Object.assign(stats["Away Roster "+slot]["Defensive Stats"],{
+      "Batter Outs Per Position":[{[pos]:8}],"Batters Per Position":[{[pos]:9}]
+    });
+  }
   const hud=[], log=[], watcher=session(ids);
   for(const {key,board} of feed(r,ids)) {
     const i=parseInt(key,10), e=r.Events[i];
@@ -56,7 +71,7 @@ function sample(single=false) {
     watcher.observe(row);
     const player=Object.fromEntries([1,2].map(n=>[n,{rioName:"private text",character:
       slots.slice((n-1)*9,n*9).map(k=>({name:"private text",position:row[k]["Fielding Position"]}))}]));
-    watcher.sample({...board,game_id:"188",game_over:false,player,home_team:2});
+    watcher.sample({...board,cbRioRunnerOn1:Boolean(e["Runner 1B"]),game_id:"188",game_over:false,player,home_team:2});
     log.push(watcher.current);
     hud.push(project(row));
   }
@@ -228,13 +243,17 @@ test("one peer diverges, or both peers agree on stale or miscredited data",t=>{
   }
 });
 
-test("swapped display sides retain home and away scores and position ownership",t=>{
-  const two=sample();
-  for (const {board:b} of two.log) {
+function reverseSides(machine) {
+  for (const {board:b} of machine.log) {
     b.home_team=1;
     [b.score_left,b.score_right]=[b.score_right,b.score_left];
     b.positions=b.positions.slice(9).concat(b.positions.slice(0,9));
   }
+}
+
+test("swapped display sides retain home and away scores and position ownership",t=>{
+  const two=sample();
+  reverseSides(two);
   assert.equal(run(save(t,sample(),two)).status,"VERIFIED");
   two.log[2].board.home_team=2;
   assert.equal(run(save(t,sample(),two)).status,"STOP");
@@ -387,6 +406,57 @@ function projectedPair(t,...machines) {
   for (const i of [0,1]) assert.equal(projectFinish(saved.inputs(i)).status,"VERIFIED");
   return saved;
 }
+
+test("contradictions at the last pitch end stop the projected pair and identify the field",t=>{
+  for (const [field,value] of Object.entries({score_left:99,score_right:98,inning:1,half_inning:"Top",
+    outs:0,balls:1,strikes:0,cbRioRunnerOn1:true,cbRioRunnerOn2:true,cbRioRunnerOn3:true})) {
+    const two=sample(), end=two.log.at(-1).board;
+    end[field]=value;
+    if (field==="score_left") end.score_right=98;
+    const result=runPair(projectedPair(t,finish(sample()),finish(two)).pair);
+    assert.equal(result.status,"STOP",field);
+    assert.deepEqual(result.issues,["Machine 2 PRSH · "+field+" differs at 54b."]);
+    assert.equal(result.score,undefined);
+  }
+});
+
+test("missing end fields leave full evidence incomplete while contradictions still stop",t=>{
+  for (const field of ["score_left","score_right","inning","half_inning","outs","balls","strikes",
+    "cbRioRunnerOn1","cbRioRunnerOn2","cbRioRunnerOn3"]) {
+    const two=sample();
+    delete two.log.at(-1).board[field];
+    const result=runPair(projectedPair(t,finish(sample()),finish(two)).pair);
+    assert.equal(result.status,"INCOMPLETE",field);
+    assert.deepEqual(result.issues,["Machine 2 PRSH · Missing "+field+" at 54b."]);
+    assert.equal(result.score,undefined);
+  }
+  const two=sample();
+  two.log[1].board.score_left=null;
+  const args=save(t,sample(),two);
+  assert.equal(run(args).status,"INCOMPLETE");
+  assert.equal(run(args.slice(0,-2)).status,"VERIFIED");
+  two.log.at(-1).board.outs=0;
+  assert.equal(run(save(t,sample(),two)).status,"STOP");
+});
+
+test("scoring ends accept only the pre-play or full post-play totals, including a reversed walk-off",t=>{
+  const one=sample(false,true), two=sample(false,true);
+  two.log[1].board.score_left=1;
+  two.log.at(-1).board.score_right=2;
+  reverseSides(two);
+  const check=()=>runPair(projectedPair(t,finish(one),finish(two,1)).pair);
+  const ok=check();
+  assert.equal(ok.status,"VERIFIED",JSON.stringify(ok.issues));
+  assert.deepEqual(ok.score,[1,2]);
+  two.log.at(-1).board.score_left=1;
+  assert.deepEqual(check().issues,["Machine 2 PRSH · score_left differs at 54b."]);
+  two.log.at(-1).board.score_left=2;
+  two.log.at(-1).board.cbRioRunnerOn1=false;
+  assert.deepEqual(check().issues,["Machine 2 PRSH · cbRioRunnerOn1 differs at 54b."]);
+  two.log.at(-1).board.cbRioRunnerOn1=true;
+  two.log[1].board.score_right=2;
+  assert.deepEqual(check().issues,["Machine 2 PRSH · score_right differs at 0b."]);
+});
 
 test("projected pairs verify from sanitized files and local finish receipts only",t=>{
   const saved=saveProjected(t,finish(sample()),finish(sample(),1));

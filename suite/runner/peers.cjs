@@ -8,6 +8,8 @@ const {slots,header,state,identity,runners,runnerFields} = require("./peer-hud.c
 
 const bases=runners.slice(1);
 const positions=["P","C","1B","2B","3B","SS","LF","CF","RF"];
+const endFields=["inning","half_inning","outs","balls","strikes","cbRioRunnerOn1","cbRioRunnerOn2","cbRioRunnerOn3",
+  "score_left","score_right"];
 const same=(a,b,keys)=>keys.every(k=>a?.[k]!==undefined && a[k]===b?.[k]);
 const side=n=>n?"Home":"Away";
 const validSlot=n=>Number.isInteger(n) && n>=0 && n<9;
@@ -72,7 +74,7 @@ function verifyBoard(report,log,ids,maps) {
   for (let i=0;i<report.Events.length;i++) need(log[2*i]?.board,"No PRSH sample at "+i+"a.");
   const {matched,differences}=checkBoard(report,log,ids);
   check(!differences.length,differences[0]);
-  let ends=0, matchedMaps=0;
+  let ends=0, matchedMaps=0, missingEndField;
   for (const [n,row] of log.entries()) {
     const map=row.board?.positions;
     if (map==null) continue;
@@ -90,15 +92,29 @@ function verifyBoard(report,log,ids,maps) {
     }
   }
   for (const [i,e] of report.Events.entries()) {
-    const end=log[2*i+1].board;
+    const start=log[2*i].board, end=log[2*i+1].board;
     if (end==null) continue;
     const {batter_roster_index:batter,pitcher_roster_index:pitcher}=end;
     check(typeof end==="object" && !Array.isArray(end) &&
       (batter==null || batter===e["Batter Roster Loc"]) && (pitcher==null || pitcher===e["Pitcher Roster Loc"]),
       "PRSH batter or pitcher differs at "+i+"b.");
     if (batter!=null && pitcher!=null) ends++;
+    // audit() checks the next score, including a walk-off final, against the runners who scored.
+    const after=report.Events[i+1] ?? report;
+    for (const key of endFields) {
+      const field=end.home_team===1 && key.startsWith("score_") ? (key==="score_left"?"score_right":"score_left") : key;
+      if (end[key]==null) {
+        missingEndField ??= "Missing "+field+" at "+i+"b.";
+        continue;
+      }
+      if (end[key]===start[key]) continue;
+      const scored=key==="score_left" && end[key]===after["Away Score"] ||
+        key==="score_right" && end[key]===after["Home Score"];
+      check(scored,field+" differs at "+i+"b.");
+    }
   }
   return {matchedStarts:matched,matchedEndSlots:ends,endSlots:ends===matched?"VERIFIED":"INCOMPLETE",
+    ...(missingEndField ? {missingEndField} : {}),
     matchedMaps,positions:matchedMaps===log.length?"VERIFIED":"INCOMPLETE"};
 }
 
@@ -173,7 +189,7 @@ function run(args) {
   const [plan,...files]=args.slice(Number(single));
   const count=single?1:2, withMaps=files.length>2*count, seen=new Set();
   const subject=single?"offline local PRSH":"paired NetPlay finals and PRSH";
-  const result={scope:subject+(withMaps?" pitch starts, end slots and field maps":" pitch starts"),
+  const result={scope:subject+(withMaps?" pitch starts, pitch-end state, end slots and field maps":" pitch starts"),
     status:"VERIFIED",machines:[],issues:[]};
   function issue(label,status,message) {
     if (result.status!=="STOP") result.status=status;
@@ -215,6 +231,8 @@ function run(args) {
       m.prsh=prsh;
       if (withMaps && prsh.endSlots!=="VERIFIED")
         issue(label+" PRSH","INCOMPLETE","Missing end slots. Matched "+prsh.matchedEndSlots+" of "+r.Events.length+".");
+      if (withMaps && prsh.missingEndField)
+        issue(label+" PRSH","INCOMPLETE",prsh.missingEndField);
       if (maps[i] && prsh.positions!=="VERIFIED")
         issue(label+" PRSH","INCOMPLETE","Missing phase maps. Matched "+prsh.matchedMaps+" of "+maps[i].length+".");
     }

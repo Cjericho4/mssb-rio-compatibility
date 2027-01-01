@@ -162,6 +162,13 @@ Without `--projected`, the command reads the older raw file names. Use that form
 | 2 | INCOMPLETE | A file, phase or settled final score is missing. This is not a pass. |
 
 The result gives the away score first. It omits names, game IDs and file paths.
+The [live check](../suite/runner/PEERS.md#read-the-result) compares both samples with the same pitch.
+At pitch end, Stream Helper can already show the runs from that play.
+The checker accepts the pre-play score or the full score with those runs.
+It rejects a different count, half, inning, occupied base or roster slot.
+The last live sample can still show the score before a walk-off.
+The finish receipt always requires the winning run on the board and in the box score.
+
 `finalRoster` has its own result because saved character names are optional:
 
 - `MATCHED`: both final boards list the same character names in each roster slot.

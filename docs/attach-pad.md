@@ -146,7 +146,10 @@ node runner/peers.cjs plans/nine-plays.json \
     away/hud.projected.jsonl home/hud.projected.jsonl
 ```
 
-With both HUD paths, require `VERIFIED` for the full pitch-start, end-slot and field-map scope. If required samples or maps are missing, retain the peer check's limited result.
+With both HUD paths, require `VERIFIED` for the [full board and field checks](../suite/runner/PEERS.md#read-the-result).
+The source checker compares the count, occupied bases and roster slots at both ends of each pitch.
+The last live score can precede the last run. Check the finish receipt separately.
+If required samples or maps are missing, retain the peer check's limited result.
 
 ## Remove temporary controller files
 

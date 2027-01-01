@@ -424,7 +424,7 @@ const boardNumbers={inning:[1,3],outs:[0,3],balls:[0,4],strikes:[0,3],
 const boardBases=["cbRioRunnerOn1","cbRioRunnerOn2","cbRioRunnerOn3"];
 const boardKeys=[...Object.keys(boardNumbers),...boardBases,"half_inning","positions"];
 
-function boardSample(board,event,field,isStart,phase) {
+function boardSample(board,event,field,phase,after) {
   if (board===null) return;
   check(only(board,boardKeys),"Unknown or private board field at "+phase+".");
   const reversed=board.home_team===1;
@@ -446,8 +446,10 @@ function boardSample(board,event,field,isStart,phase) {
       boardBases.includes(key) ? typeof value==="boolean" : ["Top","Bottom"].includes(value);
     if (value===null && key!=="home_team") continue;
     check(valid,"Invalid board value at "+phase+".");
-    if (Object.hasOwn(expected,key) && (isStart || key==="batter_roster_index" || key==="pitcher_roster_index"))
-      check(value===expected[key],"Board disagrees with the admitted game at "+phase+".");
+    if (!Object.hasOwn(expected,key) || value===expected[key]) continue;
+    const scored=after && (key==="score_left" && value===after[reversed?"Home Score":"Away Score"] ||
+      key==="score_right" && value===after[reversed?"Away Score":"Home Score"]);
+    check(scored,"Board disagrees with the admitted game at "+phase+" ("+key+").");
   }
 }
 
@@ -509,7 +511,7 @@ function projectBoard(o,kit) {
       "Watch log game, phase or plan disagrees at "+phase+".");
     check(!Object.hasOwn(row,"resultsScreenSeen") || (row.resultsScreenSeen===true && n===rows.length-1),
       "Unexpected results-screen marker at "+phase+".");
-    boardSample(row.board,event,field,isStart,phase);
+    boardSample(row.board,event,field,phase,isStart ? null : final.Events[i+1] ?? final);
     return {...row,game:id};
   });
   check(path.isAbsolute(o.out),"Supply an absolute new board output file.");
