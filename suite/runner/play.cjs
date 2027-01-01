@@ -7,7 +7,7 @@ const {execFileSync, spawn} = require("node:child_process");
 const {createHash,randomUUID} = require("node:crypto");
 const {parseArgs} = require("node:util");
 const {setTimeout:sleep} = require("node:timers/promises");
-const {compile, Session} = require("./plan.cjs");
+const {compile, Session, experimental} = require("./plan.cjs");
 const {halves} = require("../engine.js");
 
 const speed = 3;
@@ -123,6 +123,10 @@ function drive(game,age,elapsed) {
   // Give a live ball time to settle. Continuous throws can keep it in play indefinitely.
   if (elapsed>7) pads[1-side]=age%2<0.1 ? ["A",0.5] : neutral;
   if (action === "ball" && elapsed<2.45) pads[1-side]=["",1];
+  if (action === "inside" && elapsed<2.45) {
+    pads[1-side]=["",0];
+    pads[side]=["",1];
+  }
   if (action === "miss" && elapsed>=1.40 && elapsed<1.50) pads[side]=["A",0.5];
   if (action === "slap" && elapsed>=2.36 && elapsed<2.44) pads[side]=["A",0.5];
   if (action === "charge" && elapsed>=1.18 && elapsed<2.36) pads[side]=["A",0.5];
@@ -366,7 +370,7 @@ function movieMetadata(movie,planBytes) {
   };
 }
 
-function readPlan(file) {
+function readPlan(file,options) {
   if (!file) throw Error("Use --plan with a saved plan JSON file.");
   let bytes;
   try {
@@ -379,7 +383,7 @@ function readPlan(file) {
   let input;
   try { input=JSON.parse(bytes.toString("utf8")); }
   catch { throw Error("Cannot parse the plan JSON. Save the plan again."); }
-  return {bytes,plan:compile(input)};
+  return {bytes,plan:compile(input,options)};
 }
 
 function readSetup(file,optional=false) {
@@ -402,7 +406,7 @@ async function main() {
       "linux-image":{type:"string"},"linux-extra":{type:"string"},
       setup:{type:"string"},check:{type:"boolean"},report:{type:"boolean"},
       "keep-hud":{type:"boolean"},"profile-dir":{type:"string"},"prsh-port":{type:"string"},
-      "verify-prsh-finish":{type:"boolean"}
+      "verify-prsh-finish":{type:"boolean"},experimental:{type:"boolean"}
     }}));
   } catch {
     throw Error("Invalid command options. Use --check --plan FILE, or see runner/README.md for launch options.");
@@ -411,7 +415,7 @@ async function main() {
     throw Error("Use --verify-prsh-finish with --report, --profile-dir and --prsh-port, and without --check.");
   if (o["prsh-port"] && !o["profile-dir"]) throw Error("Use --profile-dir with --prsh-port.");
   const finish=o["verify-prsh-finish"] ? finishTools() : null;
-  const {bytes:planBytes,plan}=readPlan(o.plan);
+  const {bytes:planBytes,plan}=readPlan(o.plan,{experimental:o.experimental});
   require("./sequence.cjs").preflight(plan);
   if (o.check) {
     const bundled=fs.existsSync(kitManifest);
@@ -426,6 +430,8 @@ async function main() {
   console.log("Three innings · offline controller practice ·",script.flat().length,"plays");
   console.log(playback ? "Deterministic controller movie · SHA-256 "+playback.inputHash : "Live controller timing · no movie");
   script.forEach((row,i)=>console.log(halves[i],row.join(" → ") || "finish half"));
+  const trials=script.flat().filter(id=>experimental.has(id));
+  if (trials.length) console.log("Experimental input, result not guaranteed:",trials.join(", "));
   if (plan.separate.length) console.log("Separate checks excluded:",plan.separate.join(", "));
   if (!script.flat().includes("forced-run"))
     console.log("No guaranteed run. A tied game may need extra innings. The runner stops after three.");

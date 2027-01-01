@@ -24,6 +24,16 @@ function reason(error) {
     "). Check the inputs, localhost UDP, sandbox access and the temporary profile permissions.";
 }
 
+function loadSource() {
+  const kit=companion.sourceKit();
+  const file=path.join(__dirname,"../suite/runner/practice.txt");
+  check(regular(file),"Run node suite/runner/setup.cjs to generate the local offline fixture.");
+  const setup=fs.readFileSync(file,"utf8").replaceAll("\r\n","\n");
+  check(sha(kit.planBytes)===planHash && sha(setup)===setupHash,"Use the unchanged nine-play plan and practice setup.");
+  const plan=kit.compile(JSON.parse(kit.planBytes));
+  return {...kit,setup,game:new kit.Session(plan),script:plan.script.map(half=>half.map(step=>step.id))};
+}
+
 function loadKit(dir) {
   check(path.isAbsolute(dir),"Use an absolute path to the verified extracted Rio-practice kit.");
   const kit=fs.realpathSync(dir);
@@ -247,10 +257,10 @@ async function smoke(o,kit,exe) {
 }
 
 async function main() {
-  const {values:o}=parseArgs({options:{kit:{type:"string"},rio:{type:"string"},disc:{type:"string"}}});
-  check(process.platform==="darwin" && o.kit && o.rio && o.disc,
-    "On macOS run with --kit ABSOLUTE_KIT --rio ABSOLUTE_APP --disc ABSOLUTE_ISO.");
-  const kit=loadKit(o.kit), exe=inputs(o);
+  const {values:o}=parseArgs({options:{source:{type:"boolean"},kit:{type:"string"},rio:{type:"string"},disc:{type:"string"}}});
+  check(process.platform==="darwin" && Boolean(o.kit)!==Boolean(o.source) && o.rio && o.disc,
+    "On macOS run with (--source or --kit ABSOLUTE_KIT) --rio ABSOLUTE_APP --disc ABSOLUTE_ISO.");
+  const kit=o.source ? loadSource() : loadKit(o.kit), exe=inputs(o);
   return smoke(o,kit,exe);
 }
 

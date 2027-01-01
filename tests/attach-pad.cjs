@@ -441,6 +441,194 @@ test("projection rejects foreign, out-of-order, malformed or private board evide
   assert.equal(fs.existsSync(f.opts.out),false);
 });
 
+const online=path.join(__dirname,"..");
+const pinFile=path.join("tools","attach_pad.sha256");
+const pinned=fs.readFileSync(path.join(online,pinFile),"utf8").trimEnd().split(/\r?\n/).map(line=>path.join("suite",line.slice(66)));
+const sourceFiles=[path.join("tools","attach_pad.cjs"),pinFile,...pinned];
+
+// Holds only the companion, its manifest and the pinned files, so a missing dependency fails.
+function checkout(t,edit=text=>text) {
+  const f=dirs(t), base=path.join(f.root,"checkout");
+  for (const file of sourceFiles) {
+    fs.mkdirSync(path.dirname(path.join(base,file)),{recursive:true});
+    fs.writeFileSync(path.join(base,file),edit(fs.readFileSync(path.join(online,file),"utf8")));
+  }
+  return {...f,base,run:(command,options={})=>spawnSync(process.execPath,[path.join(base,"tools","attach_pad.cjs"),command,"--source",
+    ...Object.entries(options).flatMap(([key,value])=>value===true ? ["--"+key] : ["--"+key,value])],{cwd:f.root,encoding:"utf8"})};
+}
+
+const setupOptions=f=>{
+  const {confirm,...options}=f.options;
+  return options;
+};
+const crlf=text=>text.replaceAll("\r\n","\n").replaceAll("\n","\r\n");
+
+function receiptFor(f,side) {
+  const out=path.join(f.root,side+"-receipt.json");
+  const made=f.run("receipt",{side,"rosters-dir":f.rosters,out});
+  assert.equal(made.status,0,made.stderr);
+  assert.deepEqual(JSON.parse(made.stdout),JSON.parse(fs.readFileSync(out,"utf8")));
+  return out;
+}
+
+test("the reviewed source manifest and its digest match the checkout",t=>{
+  const pins=checkout(t).run("pins");
+  assert.equal(pins.status,0,pins.stderr);
+  assert.equal(pins.stdout,fs.readFileSync(path.join(online,pinFile),"utf8").replaceAll("\r\n","\n"));
+  const constant=fs.readFileSync(path.join(online,"tools","attach_pad.cjs"),"utf8").match(/sourceDigest="([0-9a-f]{64})"/)[1];
+  assert.equal(pins.stderr.trim(),"sourceDigest "+constant);
+});
+
+test("a clean source checkout sets up, pairs and cleans up without a kit, with either line ending",t=>{
+  const receipts=[text=>text.replaceAll("\r\n","\n"),crlf].map(edit=>{
+    const f=checkout(t,edit);
+    const roots=Object.fromEntries(Object.entries(f.options).filter(([key])=>key.endsWith("-dir")));
+    assert.equal(f.run("preflight",roots).status,0);
+    const setup=f.run("setup",setupOptions(f));
+    assert.equal(setup.status,0,setup.stderr);
+    const away=receiptFor(f,"away"), home=receiptFor(f,"home");
+    for (const [side,peer] of [["away",home],["home",away]]) {
+      const pair=f.run("pair",{side,"rosters-dir":f.rosters,peer});
+      assert.equal(pair.status,0,pair.stderr);
+      assert.equal(JSON.parse(pair.stdout).side,side);
+    }
+    const cleanup=f.run("cleanup",f.options);
+    assert.equal(cleanup.status,0,cleanup.stderr);
+    assert.equal(JSON.parse(cleanup.stdout).removed,6);
+    const text=fs.readFileSync(away,"utf8");
+    assert.equal(text.includes(f.root),false);
+    return JSON.parse(text);
+  });
+  assert.deepEqual(receipts[0],receipts[1]);
+  assert.deepEqual(Object.keys(receipts[0]),["format","side","planHash","rosters","runtime"]);
+  assert.deepEqual(Object.keys(receipts[0].rosters),["Practice Away.json","Practice Home.json"]);
+});
+
+test("changed code, a changed manifest and a missing file stop before any source code runs",t=>{
+  const marker=f=>path.join(f.root,"ran");
+  const tamper=(f,file)=>fs.appendFileSync(path.join(f.base,file),
+    "\nrequire(\"node:fs\").writeFileSync("+JSON.stringify(marker(f))+",\"\");\n");
+  const cases=[
+    ...pinned.filter(file=>!file.endsWith(".json")).map(file=>[f=>tamper(f,file),/pinned source file has changed/]),
+    [f=>fs.appendFileSync(path.join(f.base,"suite/plans/nine-plays.json")," "),/pinned source file has changed/],
+    [f=>fs.appendFileSync(path.join(f.base,"suite/cases.js"),"\r"),/unexpected bytes/],
+    [f=>fs.appendFileSync(path.join(f.base,"suite/cases.js"),Buffer.from([0xff])),/unexpected bytes/],
+    [f=>fs.rmSync(path.join(f.base,"suite/cases.js")),/missing or is a link/],
+    [f=>{
+      tamper(f,"suite/cases.js");
+      fs.writeFileSync(path.join(f.base,pinFile),f.run("pins").stdout);
+    },/manifest does not match/]
+  ];
+  for (const [edit,why] of cases) {
+    const f=checkout(t);
+    edit(f);
+    const run=f.run("setup",setupOptions(f));
+    assert.equal(run.status,2);
+    assert.match(run.stderr,why);
+    assert.equal(fs.existsSync(marker(f)),false);
+    assert.equal(fs.existsSync(f.options.out),false);
+    assert.equal(fs.existsSync(path.join(f.config,"Profiles")),false);
+  }
+});
+
+test("source links stop even when their contents match",{skip:process.platform==="win32"},t=>{
+  for (const name of ["suite","suite/runner","suite/runner/dsu.cjs",pinFile]) {
+    const f=checkout(t), file=path.join(f.base,name), moved=path.join(f.root,"moved");
+    assert.doesNotThrow(()=>attach.verifySource(f.base));
+    fs.renameSync(file,moved);
+    fs.symlinkSync(moved,file);
+    const run=f.run("setup",setupOptions(f));
+    assert.equal(run.status,2);
+    assert.match(run.stderr,/missing or is a link/);
+    assert.equal(fs.existsSync(f.options.out),false);
+  }
+});
+
+test("verified source runs from memory and refuses unpinned files",t=>{
+  const f=checkout(t), source=attach.sourceKit(f.base);
+  assert.equal(Object.keys(require.cache).some(file=>file.startsWith(f.base)),false);
+  for (const file of pinned) fs.rmSync(path.join(f.base,file));
+  assert.equal(source.compile(JSON.parse(source.planBytes)).script.length,6);
+  assert.throws(()=>source.finishTools(),/needs the tools folder/);
+});
+
+test("source mode is explicit and a failed kit check never falls back to it",t=>{
+  const f=checkout(t);
+  const run=spawnSync(process.execPath,[path.join(f.base,"tools","attach_pad.cjs"),"setup",
+    ...Object.entries(setupOptions(f)).flatMap(([key,value])=>["--"+key,value])],{cwd:path.join(f.base,"suite"),encoding:"utf8"});
+  assert.equal(run.status,2);
+  assert.match(run.stderr,/neutral controller shutdown/);
+  assert.equal(fs.existsSync(f.options.out),false);
+});
+
+test("pairing rejects the wrong side, edited receipts, other revisions and other rosters",t=>{
+  const f=checkout(t), other=checkout(t);
+  for (const each of [f,other]) assert.equal(each.run("setup",setupOptions(each)).status,0);
+  const pair=peer=>f.run("pair",{side:"away","rosters-dir":f.rosters,peer});
+  const good=receiptFor(f,"home"), receipt=JSON.parse(fs.readFileSync(good,"utf8"));
+  assert.equal(pair(good).status,0);
+  assert.match(pair(receiptFor(f,"away")).stderr,/opposite sides/);
+  const edited=path.join(f.root,"edited.json");
+  for (const [change,why] of [
+    [{username:"synthetic"},/unedited pair receipt/],
+    [{format:"other"},/unedited pair receipt/],
+    [{planHash:"0".repeat(64)},/different planHash/],
+    [{rosters:{...receipt.rosters,"Practice Home.json":"0".repeat(64)}},/different rosters/],
+    [{rosters:{...receipt.rosters,extra:"synthetic"}},/different rosters/],
+    [{runtime:undefined},/different runtime/]
+  ]) {
+    put(edited,{...receipt,...change});
+    const run=pair(edited);
+    assert.equal(run.status,2);
+    assert.match(run.stderr,why);
+  }
+  fs.appendFileSync(path.join(other.base,"tools","attach_pad.cjs"),"// Another revision\n");
+  assert.match(pair(receiptFor(other,"home")).stderr,/different runtime/);
+  const out=path.join(f.root,"monitor");
+  const run=f.run("monitor",{side:"away","rosters-dir":f.rosters,peer:edited,hud:f.hud,"stats-dir":f.statDir,out});
+  assert.equal(run.status,2);
+  assert.match(run.stderr,/different runtime/);
+  assert.equal(fs.existsSync(out),false);
+  fs.appendFileSync(path.join(f.rosters,"Practice Home.json")," ");
+  assert.match(pair(good).stderr,/Expected the original Practice Home/);
+});
+
+test("a paired source monitor with Windows line endings arms neutral and admits the opening",async t=>{
+  const f=monitor(t), source=attach.sourceKit(checkout(t,crlf).base), {hud}=openingFixture(t);
+  attach.install(f.options,source);
+  const peer=path.join(f.root,"home-receipt.json");
+  put(peer,attach.pairReceipt({side:"home","rosters-dir":f.rosters},source));
+  const options={side:"away","rosters-dir":f.rosters,peer,hud:f.hud,"stats-dir":f.statDir,out:f.out};
+  let opened=0;
+  const mocked={...source,open:async()=>{
+    opened++;
+    return f.local;
+  }};
+  await assert.rejects(attach.monitor({...options,side:"home"},mocked),/opposite sides/);
+  assert.equal(opened,0);
+  const rejected=assert.rejects(attach.monitor(options,mocked),/Check the peer, plan and game ID/);
+  await until(path.join(f.out,"ready.json"));
+  put(path.join(f.out,"arm.json"),{side:"away",planHash:source.planHash,unlisted:true,noGameMode:true,threeInnings:true,readyAtPlate:true});
+  await waitFor(()=>f.local.updates.length,"Expected arming to publish neutral input.");
+  put(f.hud,hud);
+  await until(path.join(f.out,"hud.projected.jsonl"));
+  put(f.hud,{...hud,"Event Num":"0b","Num Outs During Play":0,
+    "Previous Event":{Pitch:{"In Strikezone":1,"Type of Swing":"None"},RBI:0,"Result of AB":"None"}});
+  await until(path.join(f.out,"opening.json"));
+  const opening=JSON.parse(fs.readFileSync(path.join(f.out,"opening.json"),"utf8"));
+  put(path.join(f.out,"peer.json"),{...opening,side:"home",gameIDHash:"f".repeat(64)});
+  await rejected;
+  assert.ok(f.local.updates.every(value=>value[0][0]===""));
+  assert.equal(f.local.closed,true);
+});
+
+test("source board projection uses the pinned plan",t=>{
+  const board=boardFixture(t,"away"), {plan:_,...options}=board.opts;
+  const run=checkout(t).run("project-board",options);
+  assert.equal(run.status,0,run.stderr);
+  assert.equal(JSON.parse(run.stdout).phases,110);
+});
+
 test("a previous or self-authored kit cannot attach a pad or create controller files",t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"rio-old-pad-"));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));

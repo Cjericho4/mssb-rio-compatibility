@@ -66,3 +66,77 @@ A completed game can have an incomplete capture if the profile closes before Str
 Preserve the original result. Label a replay of saved data separately.
 Check the [live pitch samples](../suite/runner/PEERS.md) separately.
 This procedure cannot certify a broadcast image, an OBS scene or a second computer.
+
+## Check saved data from two computers
+
+Use this check after one shared NetPlay game. It joins the live phases, field maps and final scores from both computers.
+The pair check makes no network requests. Run the commands from the repository root.
+Keep decoded reports, watch logs and finish states on the computer that made them. Compare only the projected files.
+
+1. On each computer, follow [Arm and finish](attach-pad.md#arm-and-finish) and [project the board log](attach-pad.md#compare-the-projected-prsh-captures).
+   The monitor folder then holds `final.projected.json`, `hud.projected.jsonl` and `board.projected.jsonl`.
+2. Wait until scoreboard 1 shows **Final**. Keep Stream Helper open, and do not start another game.
+3. Set `PORT` to the local Stream Helper port. Set `LOCAL` to a private folder outside the monitor folder. Save both finish states there.
+
+```sh
+curl --fail --silent --show-error "http://127.0.0.1:$PORT/api/v1/state?key=score.1" --output "$LOCAL/score.json"
+curl --fail --silent --show-error "http://127.0.0.1:$PORT/api/v1/state?key=postgame.1" --output "$LOCAL/postgame.json"
+```
+
+4. Set `FINAL` to this game's original decoded report and `MONITOR_OUT` to the monitor folder. Create the finish receipt on the same computer.
+
+```sh
+node tools/prsh_pair.cjs project-finish "$FINAL" "$LOCAL/score.json" "$LOCAL/postgame.json" "$MONITOR_OUT"
+```
+
+   The command checks the game ID, sides and scores against the original report. It also checks that the projected final came from that report.
+   It writes `finish.projected.json` only if every check passes. It never replaces a receipt.
+5. Copy only these four files from each computer into its own folder in a private workspace:
+   `final.projected.json`, `board.projected.jsonl`, `hud.projected.jsonl` and `finish.projected.json`.
+6. Run the check with the plan from the game.
+
+```sh
+node tools/prsh_pair.cjs --projected game-plan.json computer-a computer-b
+```
+
+The receipt holds the hashed game ID, a hash of the projected final, the scores and the side of the home team on each display.
+If the board supplied all 18 character names, it also holds one fingerprint for each roster slot. It holds no names, native game IDs or paths.
+Hashes are not encryption. Someone can guess a character name or a short game ID and compare hashes. Keep the projected files private.
+Receipts are not signed. The check detects a stale or mismatched receipt, but not one that someone wrote by hand to match.
+
+Without `--projected`, the command reads the older raw file names. Use that form only for evidence that is already on one computer. Do not copy raw reports to use it.
+
+| Exit | Result | Interpretation |
+| --- | --- | --- |
+| 0 | VERIFIED | Every live phase and field map matches. Both boards and box scores match the same game and final score. |
+| 1 | STOP | Evidence conflicts, is reused or cannot be read. Inspect the first issue. |
+| 2 | INCOMPLETE | A file, phase or settled final score is missing. This is not a pass. |
+
+The result gives the away score first. It omits names, game IDs and file paths.
+`finalRoster` has its own result because saved character names are optional:
+
+- `MATCHED`: both final boards list the same character names in each roster slot.
+- `NOT_COMPARED`: only this computer supplied all 18 names.
+- `NOT_OBSERVED`: this board did not supply all 18 names, or its finish check did not pass.
+- `DIFFERS`: the names conflict. The overall result is `STOP`.
+
+The check rejects duplicate runner slots in the decoded reports. The live board log records only occupied bases.
+It cannot show which runner the board displayed, or a change of names or icons during a pitch.
+It cannot detect swapped rows for identical characters when their positions also match.
+Every result lists these limits in `notChecked`. The check cannot prove that the folders came from different computers.
+
+## Compare saved board images
+
+Save a lossless PNG of the board at a fixed size. Review it by eye, then keep it as the baseline.
+For each later check, load the same game state and save another PNG at the same size.
+
+```sh
+node tools/prsh_visual.cjs --baseline board-good.png --current board-new.png --out board-review.html
+```
+
+`MATCH` (0) means every visible pixel is the same. `DIFFERENT` (1) gives the changed pixel count and area.
+`INCOMPLETE` (2) means the images cannot be compared. The check has no tolerance, so animation and video backgrounds cause differences.
+Open the optional page to review both images and their difference. The page contains the full images. Keep it private.
+
+A match cannot show that the baseline is correct or that an image came from a particular game.
+Identical icons look the same after a swap. Check their roster slots in the saved data.

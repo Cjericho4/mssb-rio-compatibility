@@ -1,0 +1,16 @@
+{
+  "format": "mssb-three-innings-v2",
+  "innings": 3,
+  "mode": "single",
+  "fixture": "",
+  "comparison": "baseline",
+  "procedures": [],
+  "halves": [
+    {"half": "Top 1", "optional": false, "bat": "Away", "field": "Home", "steps": [{"id": "homer", "target": ""}]},
+    {"half": "Bottom 1", "optional": false, "bat": "Home", "field": "Away", "steps": [{"id": "single", "target": ""}]},
+    {"half": "Top 2", "optional": false, "bat": "Away", "field": "Home", "steps": [{"id": "forced-run", "target": ""}]},
+    {"half": "Bottom 2", "optional": false, "bat": "Home", "field": "Away", "steps": [{"id": "hbp", "target": ""}]},
+    {"half": "Top 3", "optional": false, "bat": "Away", "field": "Home", "steps": [{"id": "forced-run", "target": ""}]},
+    {"half": "Bottom 3", "optional": true, "bat": "Home", "field": "Away", "steps": []}
+  ]
+}

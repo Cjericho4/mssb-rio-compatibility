@@ -1,6 +1,56 @@
 # Attach a local practice pad to official Rio
 
-Use Node.js 22 or later, the unchanged private kit, official Rio 2.3.2 and an already configured test player on each computer. Run these commands from the extracted `Rio-practice` folder. Use an absolute path to [the companion](../tools/attach_pad.cjs).
+Use Node.js 22 or later, official Rio 2.3.2 and an already configured test player on each computer. Run [the companion](../tools/attach_pad.cjs) from a [source checkout](#run-from-a-source-checkout) or with the [private kit](#run-with-the-private-kit). Use the same choice and the same revision on both computers.
+
+## Run from a source checkout
+
+You do not need the private ZIP. Check out the same commit of this repository on both computers. Set `ATTACH` to the absolute path of `tools/attach_pad.cjs` in that checkout. Add `--source` to every companion command on this page. You can run the commands from any folder.
+
+The companion checks [its source manifest](../tools/attach_pad.sha256) and every file in it before it runs any other repository code. The manifest lists the controller, its dependencies and the nine-play plan. The companion then runs the exact text it checked. It stops if a file is changed, missing or a symbolic link, or if the code asks for a repository file outside the manifest. Windows line endings are accepted. Changes to guides and other files do not matter.
+
+The check detects a changed or mixed checkout. It cannot detect a replaced companion, so get the commit from a source you trust.
+
+### Pair the two computers
+
+Finish [setup](#check-the-controller-paths) on both computers first. Then make a receipt on each one. Set `RECEIPT` to the absolute path of a new file outside the Rio directories.
+
+```sh
+node "$ATTACH" receipt --source --side "$SIDE" --rosters-dir "$ROSTERS" --out "$RECEIPT"
+```
+
+The receipt contains the side and hashes of the plan, the two installed practice rosters and the controller source. It has no account, address, path or game ID. Exchange the two receipts through your authorized private channel. Set `PEER` to the other computer's file and check it:
+
+```sh
+node "$ATTACH" pair --source --side "$SIDE" --rosters-dir "$ROSTERS" --peer "$PEER"
+```
+
+Continue only when both computers pass. The source monitor repeats this check before it opens the pad. In source mode it uses the checked plan, so replace `--plan` with the roster and peer paths:
+
+```sh
+node "$ATTACH" monitor --source --side "$SIDE" --rosters-dir "$ROSTERS" --peer "$PEER" --hud "$HUD" --stats-dir "$STATS" --out "$MONITOR_OUT"
+```
+
+For `project-board`, add `--source` and leave out `--plan`.
+
+A receipt does not prove who made it or that the other pad is running. It does not check the Rio version, the disc or the lobby. You still need every lobby check, the separate arming step and the exchange of `opening.json` after pitch one.
+
+Where this page mentions the kit's **Protect the lobby**, **Set three innings in the lobby** or **Arm the two pads** instructions, use those sections of [the NetPlay guide](../suite/runner/NETPLAY.md). Skip its **Start one local pad** section, which describes a different controller command.
+
+The optional watcher and final peer check are in `suite`. Run those `node watch.cjs` and `node runner/peers.cjs` commands from that folder. They run directly from the checkout without the manifest check.
+
+### Update the source manifest
+
+After you review a change to a listed file, print new hashes to a separate file:
+
+```sh
+node tools/attach_pad.cjs pins --source > new-pins.txt
+```
+
+Review the difference and replace the contents of `tools/attach_pad.sha256`. Set `sourceDigest` in `tools/attach_pad.cjs` to the value printed in the terminal. If the controller needs a new file, add a line for it to the manifest before you run the command. Then run `node --test tests/attach-pad.cjs`.
+
+## Run with the private kit
+
+Run these commands from the extracted `Rio-practice` folder. Use an absolute path to the companion.
 
 Verify the ZIP SHA-256 before extraction. Use the revision with SHA-256 `0771b43d1be248a83b492f20f06a8fbb2947228bed167e8977f7457ad9850f4c`.
 The setup and monitor commands check the exact manifest and all 31 files before use.
@@ -36,6 +86,8 @@ Use a separate new monitor output directory. Set `SIDE` to `away` on one compute
 node "$ATTACH" monitor --side "$SIDE" --plan plans/nine-plays.json --hud "$HUD" --stats-dir "$STATS" --out "$MONITOR_OUT"
 ```
 
+In source mode, substitute the [source monitor command](#pair-the-two-computers) above for this command.
+
 Wait for `ready.json`. Leave the helper terminal running. Add the `rioArgs` array to the ordinary official desktop launch. Keep the profile choice and its selected Online Player in Rio. The arguments use a loopback-only DSU address and apply for this Rio process. Rio can still save its own UI preferences. Use the dedicated preconfigured test profile if those preference writes are acceptable.
 
 On macOS or Linux, use the executable or AppImage from a separate terminal. With `jq` installed, read only the helper's generated file. Check that the first command succeeds before running the second. Replace the profile options if your ordinary launch uses them.
@@ -65,7 +117,9 @@ node watch.cjs plans/nine-plays.json "$HUD" "$BOARD_LOG" "$PRSH_PORT"
 
 Use the kit's **Arm the two pads** procedure. Wait until both operators see the first batter and confirm the registered settings before arming. Away arms first and stays neutral. Home arms second and throws the first pitch. The companion stops if a fresh HUD arrives before arming or a pitch advances before peer confirmation.
 
-Exchange only the two `opening.json` files through your authorized private channel. Require opposite sides and equal plan and game hashes. Place Home's file into Away's monitor output as `peer.json` first. Then place Away's file into Home's output. Stop both helpers with Ctrl+C if either side reports an error, loses input, shows a menu or desyncs.
+For an automatic exchange, [connect both monitors](pad-sync.md) before arming. Follow that guide through confirmation. Do not use both exchange methods.
+
+For a manual exchange, send only the two `opening.json` files through your authorized private channel. Require opposite sides and equal plan and game hashes. Place Home's file into Away's monitor output as `peer.json` first. Then place Away's file into Home's output. Stop both helpers with Ctrl+C if either side reports an error, loses input, shows a menu or desyncs.
 
 Require a local `VERIFIED` in each `review.json`. The projected HUD and final keep only known gameplay fields, including the nested pitch, contact and roster data used by the verifiers. The companion replaces the native game ID with its hash. It reads only the admitted game's new decoded final and leaves the original game files in Rio. Keep the projected evidence private.
 
@@ -103,7 +157,14 @@ If a confirmed addition changed, cleanup stops before removing any files. If set
 
 ## Check the temporary mapping offline on macOS
 
-Close Rio. Verify and extract the revised ZIP as described in its **START HERE** file. Use official Rio 2.3.2 and your original US `GYQE01` revision 0 disc. From the compatibility checkout, run:
+Close Rio. Use official Rio 2.3.2 and your original US `GYQE01` revision 0 disc. From the compatibility checkout, run these commands.
+
+```sh
+node suite/runner/setup.cjs
+node tests/attach-mac-smoke.cjs --source --rio "/Applications/ProjectRio.app" --disc "/absolute/path/to/original.iso"
+```
+
+This checks the source manifest and the generated offline fixture. To test the separate ZIP, verify and extract it as described in its **START HERE** file. Use this command instead.
 
 ```sh
 node tests/attach-mac-smoke.cjs \
@@ -112,7 +173,7 @@ node tests/attach-mac-smoke.cjs \
     --disc "/absolute/path/to/original.iso"
 ```
 
-The check reads all 31 manifest entries and uses the unchanged live nine-play plan. It starts Rio in a new disposable profile. Rio can exchange UDP with the one loopback DSU server. Its sandbox denies other outbound network traffic and permits incoming UDP only on loopback. Leave the controls alone.
+The ZIP check reads all 31 manifest entries. Both checks use the unchanged nine-play plan. Each check starts Rio in a new disposable profile. Rio can exchange UDP with the one loopback DSU server. Its sandbox denies other outbound network traffic and permits incoming UDP only on loopback. Leave the controls alone.
 
 Controller 1 uses the companion's temporary DSU mapping. Its original pipe stays in place and receives zero writes. Controller 2 uses a separate explicit pipe profile.
 Rio [loads controller profiles in sequence](https://github.com/ProjectRio/client/blob/d9ef8a4808b529c9a022634f98b6e4d3/Source/Core/InputCommon/InputConfig.cpp#L74-L101).

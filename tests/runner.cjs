@@ -438,6 +438,177 @@ test("reject extra credits even when the listed plays and team scores agree",()=
   }
 });
 
+function plateGame(outcome) {
+  const [result,base,credit]={
+    single:["Single",1,"Singles"],double:["Double",2,"Doubles"],homer:["HR",4,null],hbp:["Walk (HBP)",1,"Walks (Hit)"]
+  }[outcome];
+  const r=practice(), rows=r["Character Game Stats"], homer=outcome==="homer", hbp=outcome==="hbp";
+  const e=structuredClone(r.Events[0]);
+  Object.assign(e,{"Result of AB":result,RBI:Number(homer)});
+  Object.assign(e["Runner Batter"],{"Runner Result Base":base,"Out Type":"None"});
+  Object.assign(e.Pitch,hbp ? {"In Strikezone":0} :
+    {"Type of Swing":"Charge",Contact:{"Contact Result - Primary":"Fair","Charge Power Up":1}});
+  for (const later of r.Events) {
+    if (homer) later["Away Score"]=1;
+    if (later["Half Inning"]) continue;
+    const slot=(later["Batter Roster Loc"]+1)%9;
+    later["Batter Roster Loc"]=slot;
+    Object.assign(later["Runner Batter"],{"Runner Roster Loc":slot,"Runner Char Id":players[0][slot]});
+    if (!homer && later.Inning===1) later["Runner "+base+"B"]={
+      "Runner Roster Loc":0,"Runner Char Id":players[0][0],"Runner Initial Base":base,"Runner Result Base":base,"Out Type":"None"
+    };
+  }
+  r.Events.unshift(e);
+  r.Events.forEach((event,i)=>event["Event Num"]=i);
+  const offense=rows["Away Roster 0"]["Offensive Stats"], defense=rows["Home Roster 0"]["Defensive Stats"];
+  if (credit) offense[credit]++;
+  if (homer) {
+    r["Away Score"]=1;
+    Object.assign(offense,{Homeruns:1,RBI:1});
+    Object.assign(defense,{"HRs Allowed":1,"Runs Allowed":1});
+  }
+  if (hbp) defense["Batters Hit"]++;
+  else {
+    offense.Hits++;
+    offense["At Bats"]++;
+    defense["Hits Allowed"]++;
+  }
+  defense["Pitches Thrown"]++;
+  defense["Batters Faced"]++;
+  return r;
+}
+function trial(id,r,half=0) {
+  const ids=Array(6).fill(null);
+  ids[half]=id;
+  const session=new Session(compile(plan(ids),{experimental:true}));
+  for (const hud of frames(r)) session.observe(hud);
+  return session;
+}
+
+test("experimental plays need an explicit opt-in and keep their own input",()=>{
+  const {supported,experimental}=require("../suite/runner/plan.cjs");
+  const {preflight}=require("../suite/runner/sequence.cjs");
+  const {packet}=require("../suite/runner/dsu.cjs");
+  assert.deepEqual([...experimental],["single","homer","hbp"]);
+  for (const id of experimental) {
+    assert.equal(supported.has(id),false);
+    assert.throws(()=>compile(ordered(id)),/experimental/);
+  }
+  for (const id of ["steal","pickle-out","double"])
+    assert.throws(()=>compile(ordered(id),{experimental:true}),/no controller script/);
+  for (const ids of [["take","homer"],["single","hbp"],["hbp","looking"]])
+    assert.throws(()=>preflight(compile(ordered(...ids),{experimental:true})),/Reorder/);
+  preflight(compile(ordered("homer","single"),{experimental:true}));
+
+  const state=(action,half=0)=>({half,phase:"0a",open:{action}});
+  assert.deepEqual(drive(state("inside"),4,1),[["",1],["",0]]);
+  assert.deepEqual(drive(state("inside",1),4,1),[["",0],["",1]]);
+  assert.equal(drive(state("inside"),4.15,2.5)[1][1],0.5);
+  assert.deepEqual([0,0.5,1].map(x=>packet(1,0,1,["",x])[40]),[0,128,255]);
+});
+
+test("the experiment plan passes preflight only with the flag",()=>{
+  const {spawnSync}=require("node:child_process");
+  const args=[require.resolve("../suite/runner/play.cjs"),"--check","--plan",
+    require.resolve("../suite/plans/experimental-plate.json")];
+  const closed=spawnSync(process.execPath,args,{encoding:"utf8"});
+  assert.equal(closed.status,2);
+  assert.match(closed.stderr,/--experimental/);
+  const open=spawnSync(process.execPath,[...args,"--experimental"],{encoding:"utf8"});
+  assert.equal(open.status,0,open.stderr);
+  assert.match(open.stdout,/Live controller timing/);
+  assert.match(open.stdout,/result not guaranteed: homer, single, hbp/);
+});
+
+test("single, solo homer and hit by pitch pass only on their own complete result",()=>{
+  const expected={
+    single:["charge",[0,null,null],[0,0]],homer:["charge",[null,null,null],[1,0]],hbp:["inside",[0,null,null],[0,0]]
+  };
+  for (const [id,[input,basesAfter,scoreAfter]] of Object.entries(expected)) {
+    const r=plateGame(id), review=trial(id,r).verify(r), play=review.observations[0];
+    assert.equal(review.status,"VERIFIED",id);
+    assert.deepEqual([play.experimental,play.inputIntent,play.batter,play.outs],[true,input,0,0]);
+    assert.deepEqual([play.basesAfter,play.scoreBefore,play.scoreAfter],[basesAfter,[0,0],scoreAfter]);
+    const others={take:practice(),caught:specimen("charge")[1]};
+    for (const other of ["single","double","homer","hbp"]) if (other!==id) others[other]=plateGame(other);
+    for (const [name,report] of Object.entries(others)) {
+      const miss=trial(id,report).verify(report);
+      assert.equal(miss.status,"INCOMPLETE",id+" from "+name);
+      assert.equal(miss.observations[0].status,"NOT_OBSERVED",id+" from "+name);
+    }
+  }
+  const walk=loadedWalk(), review=trial("hbp",walk,4).verify(walk);
+  assert.equal(review.observations[0].status,"NOT_OBSERVED");
+});
+
+test("a batter thrown out after a single does not pass",()=>{
+  const r=specimen("charge")[1], e=r.Events[0], rows=r["Character Game Stats"];
+  e["Result of AB"]="Single";
+  e["Runner Batter"]["Out Type"]="Tag";
+  e.Pitch.Contact["Contact Result - Primary"]="Fair";
+  Object.assign(rows["Away Roster 0"]["Offensive Stats"],{Hits:1,Singles:1});
+  rows["Home Roster 0"]["Defensive Stats"]["Hits Allowed"]=1;
+  assert.equal(trial("single",r).verify(r).observations[0].status,"NOT_OBSERVED");
+});
+
+test("experimental proof rejects each wrong swing, slot, count, out, base, score or RBI",()=>{
+  const {checkExperiment}=require("../suite/runner/plan.cjs");
+  const common={
+    "used count":e=>e.Strikes=1,
+    "occupied base":e=>e["Runner 3B"]={"Runner Roster Loc":8},
+    "extra out":e=>e["Num Outs During Play"]=1,
+    "wrong runner":e=>e["Runner Batter"]["Runner Roster Loc"]=1,
+    "runner out":e=>e["Runner Batter"]["Out Type"]="Tag",
+    "wrong base":e=>e["Runner Batter"]["Runner Result Base"]=2,
+    "wrong RBI":e=>e.RBI=2,
+    "same batter":(e,n)=>n["Batter Roster Loc"]=0,
+    "next count":(e,n)=>n.Balls=1,
+    "next outs":(e,n)=>n.Outs=1,
+    "next half":(e,n)=>n["Half Inning"]=1,
+    "wrong base occupied":(e,n)=>n["Runner 2B"]={"Runner Roster Loc":8},
+    "batting score":(e,n)=>n["Away Score"]++,
+    "fielding score":(e,n)=>n["Home Score"]++,
+    "walk credit":e=>e["Result of AB"]="Walk (BB)",
+    "slap":e=>e.Pitch["Type of Swing"]="Slap"
+  };
+  const swing={"no charge":e=>e.Pitch.Contact["Charge Power Up"]=0,"no contact":e=>delete e.Pitch.Contact};
+  const onFirst={"wrong slot on first":(e,n)=>n["Runner 1B"]["Runner Roster Loc"]=8,"empty first":(e,n)=>n["Runner 1B"]=null};
+  const own={
+    single:{...swing,...onFirst},
+    homer:{...swing,"no run":(e,n)=>n["Away Score"]=0},
+    hbp:{...onFirst,"strike zone":e=>e.Pitch["In Strikezone"]=1,contact:e=>e.Pitch.Contact={}}
+  };
+  for (const id of Object.keys(own)) {
+    const pair=()=>structuredClone(plateGame(id).Events.slice(0,2));
+    const [first,after]=pair();
+    assert.equal(checkExperiment(id,[first],after),true,id);
+    assert.equal(checkExperiment(id,[first],undefined),false,id+" without a next pitch");
+    assert.equal(checkExperiment(id,[first,first],after),false,id+" over two pitches");
+    for (const [name,change] of Object.entries({...common,...own[id]})) {
+      const [e,next]=pair();
+      change(e,next);
+      assert.equal(checkExperiment(id,[e],next),false,id+" with "+name);
+    }
+  }
+  const [e,next]=plateGame("homer").Events;
+  for (const row of [e,next]) row["Half Inning"]=1;
+  assert.equal(checkExperiment("homer",[e],next),false);
+  Object.assign(next,{"Away Score":0,"Home Score":1});
+  assert.equal(checkExperiment("homer",[e],next),true);
+});
+
+test("experimental plays still require matching final score and slot credit",()=>{
+  const r=plateGame("homer"), session=trial("homer",r);
+  const other=structuredClone(r), rows=other["Character Game Stats"];
+  Object.assign(rows["Away Roster 0"]["Offensive Stats"],{Homeruns:0,RBI:0});
+  Object.assign(rows["Away Roster 1"]["Offensive Stats"],{Homeruns:1,RBI:1});
+  assert.throws(()=>session.verify(other),/Final credits/);
+  assert.throws(()=>session.verify({...r,"Away Score":0}),/Final score/);
+  const hit=plateGame("hbp"), hitSession=trial("hbp",hit);
+  hit["Character Game Stats"]["Home Roster 0"]["Defensive Stats"]["Batters Hit"]=0;
+  assert.throws(()=>hitSession.verify(hit),/Batters Hit credits/);
+});
+
 test("captured HUD replay accepts Rio's quoted final hang time and requires every phase",()=>{
   const {replay:captured}=require("./runner-replay.cjs");
   const [p,r]=specimen("slap");

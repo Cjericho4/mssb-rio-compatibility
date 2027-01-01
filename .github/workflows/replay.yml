@@ -36,4 +36,4 @@ jobs:
       - run: node --test tests/setup.cjs
       - run: python -B suite/runner/bundle.py --beta beta.zip
       - run: python -B -m zipfile -t beta.zip
-      - run: node --test tests/suite.cjs tests/runner.cjs tests/linux-movie.cjs tests/movie-driver.cjs tests/contact.cjs tests/repeat.cjs tests/locale.cjs tests/live-series.cjs tests/live-evidence.cjs tests/peers.cjs tests/netplay-preflight.cjs tests/netplay-pad.cjs tests/kit-preflight.cjs tests/attach-pad.cjs tests/dsu-stop.cjs tests/prsh-finish.cjs tests/watch-prsh-finish.cjs tests/finish-handoff.cjs tests/finish-integration.cjs
+      - run: node --test tests/suite.cjs tests/runner.cjs tests/linux-movie.cjs tests/movie-driver.cjs tests/contact.cjs tests/repeat.cjs tests/locale.cjs tests/live-series.cjs tests/live-evidence.cjs tests/peers.cjs tests/netplay-preflight.cjs tests/netplay-pad.cjs tests/kit-preflight.cjs tests/attach-pad.cjs tests/pad-sync.cjs tests/dsu-stop.cjs tests/prsh-finish.cjs tests/watch-prsh-finish.cjs tests/finish-handoff.cjs tests/finish-integration.cjs

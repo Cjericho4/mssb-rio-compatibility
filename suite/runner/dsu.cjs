@@ -50,7 +50,7 @@ function packet(uid,id,counter,state) {
     data.writeUInt32LE(counter>>>0,32);
     data[36]=button==="START" ? 8 : 0;
     data[37]=button==="A" ? 32 : button==="B" ? 64 : 0;
-    data.set([x===1?255:128,128,128,128],40);
+    data.set([x===1?255:x===0?0:128,128,128,128],40);
     data[49]=button==="A" ? 255 : 0;
     data[50]=button==="B" ? 255 : 0;
   }
