@@ -47,7 +47,7 @@ function readStable(file,maximum=limit) {
       if (!count) return;
       read+=count;
     }
-    if (stamp(stat(file))===stamp(before)) return {bytes,stamp:stamp(before)};
+    if (stamp(stat(file))===stamp(before)) return {bytes,stamp:stamp(before),mtimeNs:before.mtimeNs};
   } finally { fs.closeSync(fd); }
 }
 
@@ -268,9 +268,10 @@ function gameData(bytes) {
 function newHud(file,baseline,since=0n) {
   const current=stat(file);
   if (!current || stamp(current)===baseline) return;
-  check(current.mtimeNs>=since,"HUD write predates arming.");
   const stable=readStable(file);
-  if (stable && stable.stamp!==baseline) return {stamp:stable.stamp,data:gameData(stable.bytes)};
+  if (!stable || stable.stamp===baseline) return;
+  check(stable.mtimeNs>=since,"HUD write predates arming.");
+  return {stamp:stable.stamp,data:gameData(stable.bytes)};
 }
 
 function finalGame(dir,id,since) {
@@ -313,6 +314,10 @@ async function monitor(o,kit) {
   const cancel=()=>{stop=true;};
   process.once("SIGINT",cancel);
   process.once("SIGTERM",cancel);
+  const checkIdleHud=()=>{
+    const current=stamp(stat(hud));
+    check(current===last || current===undefined,"HUD changed before arming.");
+  };
   const getHud=kit.retryReader("HUD",()=>newHud(hud,last,armedSince));
   const getFinal=kit.retryReader("Final",()=>finalGame(stats,pad.session.game,since));
   try {
@@ -325,15 +330,18 @@ async function monitor(o,kit) {
       if (pad.stage==="idle" || pad.stage==="opening")
         check(!stat(file("peer.json")),"Unexpected peer confirmation before the opening pitch.");
       if (pad.stage==="idle") {
-        const current=stamp(stat(hud));
-        check(current===last || current===undefined,"HUD changed before arming.");
+        checkIdleHud();
         check(now-started<900000,"Pad was never armed.");
         if (stat(file("arm.json"))) {
           const ack=companion(file("arm.json"));
           check(ack.side===pad.side && ack.planHash===kit.planHash && ack.unlisted===true &&
             ack.noGameMode===true && ack.threeInnings===true && ack.readyAtPlate===true && dsu.ready(),
           "Check the private lobby, plan and connected pad before arming.");
-          armedSince=BigInt(Date.now())*1000000n;
+          // File times can trail Date.now, so take the boundary from a new file.
+          // Checking the HUD after it catches earlier writes that share its timestamp.
+          fresh(file("armed"),"");
+          armedSince=stat(file("armed")).mtimeNs;
+          checkIdleHud();
           pad.arm(now);
           dsu.update([pad.input(now)]);
           console.log("ARMED",pad.side);
