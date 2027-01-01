@@ -4,15 +4,15 @@
 
 ## Plan a three-inning game
 
-**Public beta · Offline practice only.** [Download the runner](https://mssb.coltonjbradshaw.com/files/rio-practice-0.1.0-beta.1.zip) · [Start here](suite/START%20HERE.md) · [Open the test builder](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/) · [Review the results](https://mssb.coltonjbradshaw.com/developer/testing/#qualification)
+1. [Open the test builder](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/). Keep **Swings and bunts** and select **Build test plan**.
+2. Select **Save plan and show commands**. Put the saved JSON file in the [suite](suite/) directory of this checkout.
+3. [Run the commands](suite/START%20HERE.md) from `suite`. Check `review.json` for **VERIFIED**. Use the local decoded reports in **Compare**.
 
-Use Node.js 22 or later, Project Rio 2.3.2 and your own US disc image. Extract the ZIP and run `node runner/setup.cjs` once in the extracted folder.
-The controller covers 12 play types. The reference plans exercise 11. Foul contact is experimental.
-Use the kit for offline checks. NetPlay, Stream Helper and OBS require separate tests.
+**Automated execution (beta)** runs offline only. Use Node.js 22 or later, official Project Rio 2.3.2 and your own US `GYQE01` ISO.
+The scripts support 12 play types. The reference plans cover 11. Foul contact is experimental.
+NetPlay, Stream Helper and OBS require separate tests.
 
-The public ZIP uses the [tested controller revision](https://github.com/Cjericho4/mssb-rio-compatibility/tree/c4b2a4eafd2afb0d4f55391dd0d22159d9fab825/suite).
-It generates the practice file on your computer and omits the experimental NetPlay controller.
-To rebuild it from a full Git checkout of this release, run `python3 suite/runner/bundle.py --beta rio-practice-0.1.0-beta.1.zip`.
+[Review the results](https://mssb.coltonjbradshaw.com/developer/testing/#qualification) · [Optional ZIP and rebuild instructions](suite/START%20HERE.md#check-and-extract-the-zip)
 
 ### Research tools in the source checkout
 

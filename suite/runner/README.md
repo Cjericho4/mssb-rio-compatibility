@@ -1,12 +1,12 @@
 # Run a three-inning plan in Project Rio
 
-Use the **contact test** to check whether three computers reproduce the same plays.
-Use two games per system to reproduce the original six-game study.
-For [candidate qualification](#qualify-the-contact-plan), keep five new games per system.
+Start with [one game](../START%20HERE.md). In the [builder](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/), select **Swings and bunts**, **Build test plan**, then **Save plan and show commands**.
+Save the plan in the repository’s `suite` directory. Run the commands from that directory.
+Use `--report` to save `decoded.private.json` for **Compare**. Keep the file local.
 
+**Automated execution (beta)** runs offline only.
 Use Node.js 22 or later, official Project Rio 2.3.2 and your own US `GYQE01` ISO.
-Close Rio. Extract the kit to a writable folder. Run the commands from that folder.
-For the **offline beta**, run `node runner/setup.cjs` once before the first preflight.
+Close Rio. Run `node runner/setup.cjs` once before the first preflight.
 See [setup instructions](../START%20HERE.md#prepare-the-practice-game-once) for the local file option.
 
 | Test | Windows | macOS | Linux |
@@ -16,13 +16,16 @@ See [setup instructions](../START%20HERE.md#prepare-the-practice-game-once) for 
 
 The runner uses a fresh profile, two controllers, single-core emulation and the Null video backend.
 It requests 3× speed. It does not record video or use a NetPlay account.
-Use offline practice only. On Windows, the launcher does not block network access at the OS level.
+On Windows, the launcher does not block network access at the OS level.
 
 ## Check the contact plan
 
-Use the unchanged `plans/contact.json` on all three systems.
-The **Contact tracking** preset tests a different script. Use **Swings and bunts** for this check.
-Open [Swings and bunts](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/?plan=slap,charge,forced-run,bunt,forced-run,take) to inspect the plan in the builder.
+The default [Swings and bunts](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/?plan=slap,charge,forced-run,bunt,forced-run,take) export is `mssb-three-innings-v1.json`.
+The checkout includes the same plan as `plans/contact.json`. Use that unchanged file for the reference checks below.
+The **Contact tracking** preset tests a different script.
+
+Use two games per system to reproduce the original six-game study.
+For [candidate qualification](#qualify-the-contact-plan), keep five new games per system.
 
 ### Verified reference games
 
@@ -51,7 +54,7 @@ It does not cover other plans, custom Gecko or REL builds, graphics, NetPlay, St
 ### Preflight
 
 Run the preflight on each computer.
-For an extracted kit, [check the ZIP and file checksums](../START%20HERE.md#check-and-extract-the-zip) first.
+If you use the optional ZIP, [check its contents](../START%20HERE.md#check-and-extract-the-zip) first.
 
 ```sh
 node runner/play.cjs --plan plans/contact.json --check
@@ -62,7 +65,7 @@ Require **Practice setup checksum matches**.
 Require **Plan matches the contact reference**.
 Check that all three computers print the same input, plan and emulation settings hashes.
 Stop if the file is missing, the checksum fails or the runner selects live timing.
-The preflight checks `runner/practice.txt` in an extracted kit. It also checks any file you supply with `--setup`.
+The preflight requires `runner/practice.txt` in the extracted ZIP. It also checks any file you supply with `--setup`.
 In a source checkout without a setup file, the preflight checks the plan only.
 This command does not launch Rio or check the installed app or disc.
 
@@ -249,14 +252,14 @@ home runs, RBI, walks and strikeouts.
 
 ## Run a different plan with live timing
 
-On Windows, macOS or Linux, open a half in the [Mod test builder](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/).
-Add plays in order. Select **Save plan**.
+On Windows, macOS or Linux, open a half in the [test builder](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/).
+Add plays in order. Select **Save plan and show commands**.
 A v1 plan has one slot per half. A v2 plan can have multiple steps per half.
 The runner uses the play IDs. It does not execute embedded instructions.
 
 Try the [nine-play plan](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/?plan=take.looking.miss.swing-k,scoreless,walk,ball,forced-run,take).
-Use `plans/nine-plays.json` in the kit or save the plan to that path.
-Replace `plans/contact.json` in the launch command. Select a new output folder.
+Use `plans/nine-plays.json` or your saved plan. Replace `plans/contact.json` in both the preflight and launch commands.
+Select a new output folder.
 Expect **Live controller timing**. The runner reads the HUD for each pitch.
 On macOS and Linux, it uses two controller pipes. On Windows, it starts a DSU server for two pads.
 The server binds an available UDP port on `127.0.0.1` only. It stops with the game.
@@ -312,7 +315,7 @@ Keep private reports and HUD files on that computer. Delete the test copies afte
 
 ## Rebuild the practice setup from source
 
-The beta and the source checkout use `node runner/setup.cjs`. To reproduce the setup with the original C++ generator instead, follow these steps.
+Use `node runner/setup.cjs` for normal setup. To reproduce the setup with the original C++ generator, start in a checkout without `runner/practice.txt`.
 Use Python 3, Git and a C++20 compiler. Run the command from the `suite` directory.
 Supply a Project Rio checkout with commit `d9ef8a4808b529c9a022634f98b6d472c1b6e4d3`.
 

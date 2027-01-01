@@ -1,7 +1,9 @@
 # Three-inning gameplay tests
 
-Use [Run a plan in Project Rio](runner/README.md) for automated offline testing.
-Use the browser to choose plays and review results. The local runner controls both teams.
+Open the [test builder](https://mssb.coltonjbradshaw.com/developer/gameplay-tests/) and start with **Swings and bunts**.
+Select **Build test plan**, then **Save plan and show commands**.
+Follow the [first game instructions](START%20HERE.md) from this directory.
+**Automated execution (beta)** controls both teams offline only.
 
 ## Choose a test
 
@@ -26,7 +28,7 @@ For a manual two-computer run, use the same plan on both computers. Assign an or
 
 ## Build a plan for manual testing
 
-1. Extract the whole folder. Open [index.html](index.html) in a browser. The page works offline. It does not start a game or send inputs.
+1. Open [index.html](index.html) in a browser. The page works offline. It does not start a game or send inputs.
 2. Select a preset or clear the plan. Select a half. Choose a case from **Test library**. Search for an action such as `pickle`, `climb` or `star`.
 3. Select one machine, two machines, or two broadcasts. Enter a short fixture reference. Keep account names and paths out of the text fields.
 4. Record the target team, slot, character, position and controller settings on each card. Select the correct role. Top means the visitors bat. Bottom means the home team bats.
