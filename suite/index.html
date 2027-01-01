@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MSSB · Gameplay test suite</title>
+<link rel="stylesheet" href="style.css">
+<script src="cases.js" defer></script>
+<script src="characters.js" defer></script>
+<script src="engine.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="bar"><b><span class="mark">M</span> MSSB <span> / Gameplay tests</span></b><small>LOCAL ONLY &nbsp; · &nbsp; RIO 2.3.2</small></div></header>
+<main>
+<nav aria-label="Views">
+<button data-view="plan" aria-pressed="true">Game plan</button>
+<button data-view="catalog">Test library</button>
+<button data-view="roster">Characters</button>
+<button data-view="audit">Review results</button>
+</nav>
+<div id="message" role="status" hidden></div>
+<section id="plan">
+<div class="row"><div><p class="label">Three innings &nbsp; / &nbsp; Two controllers</p>
+<h1>Game plan</h1></div>
+<div class="row actions"><button id="import">Open plan</button><input id="source" type="file" accept=".json" hidden><button id="save">Save plan</button><button id="print">Print</button></div></div>
+<p>Choose up to five required tests. Use the bottom of the third for a bonus test. A home lead can end the game early.</p>
+<div class="controls">
+<label>Start from a set<select id="preset"></select></label>
+<label>Test environment<select id="mode"><option value="solo">One machine</option><option value="pair">Two machines</option><option value="broadcast">Two machines + PRSH and OBS</option></select></label>
+<label>Park, build and roster reference<input id="fixture" maxlength="120" placeholder="e.g. Mario Stadium · Stock · A1"></label>
+</div>
+<details id="checks"><summary>Before the first pitch</summary>
+<ul><li>Set three innings. Match the disc revision, roster slots, rules, stadium and mod versions. Record the fixture reference above. Turn off early mercy if supported.</li>
+<li>Map both controllers. Check swing, release, throw and stick direction in practice. Choose who bats first. Use the same plan on both machines.</li>
+<li>Use private practice and normal integrity checks. Keep both reports. Keep the game ID local. Exclude resets, resumes and interrupted games.</li>
+<li>For broadcast tests, open both local PRSH feeds and both OBS previews. Verify actual game pixels and changing cards. Disable recording by default.</li></ul>
+</details>
+<div class="layout"><div><div class="railhead"><b>Half-innings</b><button id="clear">Clear plan</button></div><div id="halves"></div></div>
+<article id="card"></article></div>
+<p class="fine">Start each half before the setup. Replace future tests as needed. Export the result before closing. This page does not save to a server or start Rio.</p>
+</section>
+<section id="catalog" hidden>
+<p class="label">Setup · Both controllers · Expected result</p><h1>Test library</h1>
+<p>Pick a half-inning on the game plan first. Add a case here, or browse the separate checks for work outside a game.</p>
+<div class="controls"><label>Find a test<input id="search" type="search" placeholder="Try pickle, wall, star or swap"></label>
+<label>Area<select id="area"><option value="">All areas</option></select></label>
+<label>Assign to<select id="assign"></select></label></div>
+<p id="count" aria-live="polite"></p><div id="cases"></div>
+</section>
+<section id="roster" hidden>
+<p class="label">US original disc &nbsp; / &nbsp; 54 character IDs</p><h1>Character coverage</h1>
+<p>These are stock expectations. Each variant gets its own row. Select an ability to see eligible characters. Test a control without it too. Repeat for each changed league ruleset or character pack.</p>
+<div class="controls"><label>Ability<select id="ability"><option value="">All abilities</option></select></label><label>Character<input id="name" type="search" placeholder="Search by name or ID"></label><div><button id="matrix">Save coverage checklist · CSV</button></div></div>
+<p id="eligible"></p><div id="people"></div>
+</section>
+<section id="audit" hidden>
+<p class="label">Evidence &nbsp; / &nbsp; Local files only</p><h1>Review results</h1>
+<p>Choose the decoded game report from Rio’s StatFiles folder on each machine. Use separate originals. This page reads them in memory. No game data leaves this window.</p>
+<div class="controls"><label>First decoded report<input type="file" id="file1" accept=".json"></label>
+<label id="peer">Second decoded report<input type="file" id="file2" accept=".json"></label><div><button class="primary" id="load">Check reports</button></div></div>
+<div class="controls" id="boardfiles" hidden>
+<label>First PRSH log from watch.cjs<input type="file" id="board1" accept=".jsonl,.ndjson"></label>
+<label>Second PRSH log from watch.cjs<input type="file" id="board2" accept=".jsonl,.ndjson"></label>
+<small>Match both live feeds to Rio. A local board file contains the game ID. Keep it private.</small>
+</div>
+<div id="results"></div><div id="verdicts"></div>
+<div class="row"><button id="export">Save result summary</button><button id="reset">New run</button></div>
+</section>
+<footer><span>Gameplay test suite · Version 1</span><span>Only a witnessed play can pass.</span></footer>
+</main>
+</body>
+</html>

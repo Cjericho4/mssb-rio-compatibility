@@ -2,9 +2,19 @@
 
 [Architecture](https://mssb.coltonjbradshaw.com/developer/) · [Interactive REL study](https://mssb.coltonjbradshaw.com/developer/stats-rel/) · [Search the dependencies](https://mssb.coltonjbradshaw.com/developer/dependency-explorer/)
 
+## Plan a three-inning game
+
+[Open the gameplay test guide](suite/README.md). Choose one or more plays for each half. Print the instructions or save a plan for both operators. Check the two Rio reports and the Stream Helper feeds locally.
+
+[Check the controller connection](docs/attach-pad.md). Run the Mac check offline before you try the experimental paired controls. Keep the two-player result separate from a local practice game.
+
+[Verify the Stream Helper finish](docs/prsh-finish.md). Match the settled board and automatic box score to the decoded report. Keep the last live pitch separate.
+
 ## Build one feature for Gecko or game.rel
 
 [Start with the mod framework](mods/README.md). Write a pitch, contact, lineup or fielding handler in C. Build a guarded Gecko code for the original disc or a private image with a changed match module. Use the REL target when two events need shared state. The examples include an offline replay check for pitcher attribution across the DK swap.
+
+[Test a deliberate lineup fault](docs/mod-regression.md). Run a correct and a faulty build in each format. Check the two DK roster rows after a fielding swap.
 
 ## Repeat the official 2.3.2 control
 

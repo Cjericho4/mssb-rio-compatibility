@@ -55,6 +55,13 @@ def check_events(example, changes, final, data):
     return {"contacts_by_pitcher": counts, "changes": len(changes)}
 
 
+class SnapshotMismatch(ValueError):
+    def __init__(self, example, index, actual, expected):
+        self.example, self.index = example, index
+        self.actual, self.expected = actual, expected
+        super().__init__(f"wrong {example} state at update {index}: {actual} vs {expected}")
+
+
 def check_rosters(example, changes, final, data, updates):
     def pack(frame):
         return [
@@ -92,11 +99,12 @@ def check_rosters(example, changes, final, data, updates):
             expected.append(snapshot(index >= 2))
         check(counts == data["pitches"], "control pitch totals differ")
         report.update(assignments=18, resumed_changes=2, batting_moves=0, pitches=counts)
-    for index, (actual, wanted) in enumerate(zip(changes, expected)):
-        check(actual == wanted, f"wrong {example} state at update {index}: {actual} vs {wanted}")
     check(
         len(changes) == len(expected), f"expected {len(expected)} {example} updates, got {len(changes)}"
     )
+    for index, (actual, wanted) in enumerate(zip(changes, expected)):
+        if actual != wanted:
+            raise SnapshotMismatch(example, index, actual, wanted)
     return report
 
 
@@ -272,6 +280,10 @@ def main():
     ap.add_argument("--disc", type=Path, help="original ISO for Gecko only")
     ap.add_argument("--target", choices=("gecko", "rel"), required=True)
     args = ap.parse_args()
+    print(json.dumps(replay(args), indent=2))
+
+
+def replay(args, *, lineup_fault=False):
     check(sys.platform == "darwin", "the isolated game runner requires macOS")
     manifest = json.loads((args.build / "manifest.json").read_text())
     check(args.target in manifest, "target missing from this build")
@@ -280,6 +292,9 @@ def main():
         "use a bundled example",
     )
     source = SDK / "examples" / (manifest["feature"] + ".c")
+    if lineup_fault:
+        check(manifest["feature"] == "lineup", "the regression fixture requires the lineup feature")
+        source = ROOT / "tests/mod_fixture/lineup.c"
     check(
         hashlib.sha256(source.read_bytes()).hexdigest() == manifest["source_sha256"], "example changed"
     )
@@ -306,7 +321,7 @@ def main():
             )
             check(hashlib.sha256(code).hexdigest() == manifest["code_sha256"], "loaded code differs")
         result = run(args, manifest, Path(tmp) / "game", ref, pc, verified_code=code)
-    print(json.dumps(result, indent=2))
+    return result
 
 
 if __name__ == "__main__":

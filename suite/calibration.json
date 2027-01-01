@@ -1,0 +1,107 @@
+{
+  "format": "mssb-three-innings-v1",
+  "innings": 3,
+  "mode": "broadcast",
+  "fixture": "synthetic-a",
+  "halves": [
+    {
+      "half": "Top 1",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "id": "looking",
+      "target": "",
+      "script": {
+        "id": "looking",
+        "area": "At the plate",
+        "title": "Strikeout looking",
+        "setup": "No runners. Establish two called strikes.",
+        "offense": "Take the third strike.",
+        "defense": "Repeat the same pitch over the plate.",
+        "expect": "One out. Credit the pitcher. Advance the batting order once.",
+        "signal": "looking"
+      }
+    },
+    {
+      "half": "Bottom 1",
+      "optional": false,
+      "bat": "Home",
+      "field": "Away",
+      "id": "charge",
+      "target": "",
+      "script": {
+        "id": "charge",
+        "area": "At the plate",
+        "title": "Charged contact",
+        "setup": "Use the same batter and pitch as the slap control.",
+        "offense": "Hold swing during the windup. Release at contact.",
+        "defense": "Repeat the pitch and location.",
+        "expect": "Record charged contact and a positive charge value.",
+        "signal": "charge"
+      }
+    },
+    {
+      "half": "Top 2",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "id": "walk",
+      "target": "",
+      "script": {
+        "id": "walk",
+        "area": "At the plate",
+        "title": "Four-ball walk",
+        "setup": "Empty bases. Begin with zero balls.",
+        "offense": "Take each pitch.",
+        "defense": "Throw four outside pitches. Avoid the hitter.",
+        "expect": "The batter takes first. No hit or out. One walk per side of the matchup.",
+        "signal": "walk"
+      }
+    },
+    {
+      "half": "Bottom 2",
+      "optional": false,
+      "bat": "Home",
+      "field": "Away",
+      "id": "take",
+      "target": "",
+      "script": {
+        "id": "take",
+        "area": "At the plate",
+        "title": "Called strike",
+        "setup": "Fresh count. Record the hitter and pitcher slots.",
+        "offense": "Keep the stick neutral. Do not swing.",
+        "defense": "Throw one centered pitch.",
+        "expect": "One strike. Same hitter. No contact or out.",
+        "signal": "called"
+      }
+    },
+    {
+      "half": "Top 3",
+      "optional": false,
+      "bat": "Away",
+      "field": "Home",
+      "id": "charge",
+      "target": "",
+      "script": {
+        "id": "charge",
+        "area": "At the plate",
+        "title": "Charged contact",
+        "setup": "Use the same batter and pitch as the slap control.",
+        "offense": "Hold swing during the windup. Release at contact.",
+        "defense": "Repeat the pitch and location.",
+        "expect": "Record charged contact and a positive charge value.",
+        "signal": "charge"
+      }
+    },
+    {
+      "half": "Bottom 3",
+      "optional": true,
+      "bat": "Home",
+      "field": "Away",
+      "id": null,
+      "target": "",
+      "script": null
+    }
+  ]
+}
