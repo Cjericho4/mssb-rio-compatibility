@@ -413,6 +413,34 @@ test("projected samples keep missing starts, end slots or maps missing",t=>{
   assert.equal(peers({...a,opts:{...a.opts,out:other}},b).result.status,"INCOMPLETE");
 });
 
+test("board projection rejects end-state conflicts without writing a partial result",t=>{
+  const f=boardFixture(t,"away");
+  for (const [field,value] of Object.entries({score_left:99,score_right:98,inning:1,half_inning:"Top",
+    outs:0,balls:1,strikes:0,cbRioRunnerOn1:true,cbRioRunnerOn2:true,cbRioRunnerOn3:true})) {
+    const rows=structuredClone(f.boards);
+    rows.at(-1).board[field]=value;
+    if (field==="score_left") rows.at(-1).board.score_right=98;
+    lines(f.opts.board,rows);
+    assert.throws(()=>attach.projectBoard(f.opts,kit),
+      {message:"Board disagrees with the admitted game at 54b ("+field+")."});
+    assert.equal(fs.existsSync(f.opts.out),false);
+  }
+});
+
+test("projection preserves a valid scoring update and never fills absent end fields",t=>{
+  const a=boardFixture(t,"away"), b=boardFixture(t,"home",true);
+  b.boards[1].board.score_right=1;
+  delete b.boards.at(-1).board.balls;
+  lines(b.opts.board,b.boards);
+  for (const f of [a,b]) attach.projectBoard(f.opts,kit);
+  const rows=fs.readFileSync(b.opts.out,"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
+  assert.equal(rows[1].board.score_right,1);
+  assert.equal(Object.hasOwn(rows.at(-1).board,"balls"),false);
+  const result=peers(a,b).result;
+  assert.equal(result.status,"INCOMPLETE");
+  assert.match(result.issues[0],/balls at 54b/);
+});
+
 test("projection rejects foreign, out-of-order, malformed or private board evidence before writing",t=>{
   const f=boardFixture(t,"away");
   for (const [edit,why] of [

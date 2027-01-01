@@ -9,6 +9,7 @@ const {setTimeout:sleep}=require("node:timers/promises");
 const finalLimit=16*1024*1024;
 const boardLimit=256*1024;
 const invalid=Symbol("invalid response");
+const unreachable=Symbol("no usable response");
 const scores=final=>[final["Away Score"],final["Home Score"]];
 const record=value=>value!==null && typeof value==="object" && !Array.isArray(value);
 const result=(status,reason,score)=>score===undefined?{status,reason}:{status,reason,score};
@@ -41,18 +42,20 @@ function readFinal(file) {
   } finally {fs.closeSync(fd);}
 }
 
-function getState(port,key,timeout,signal) {
+// Null means that the API answered without data. A refusal, timeout, broken body or server error is unreachable.
+function readState(port,key,timeout,signal) {
   return new Promise(resolve=>{
     const deadline=AbortSignal.timeout(timeout);
     const request=http.get({
       hostname:"127.0.0.1",family:4,port,path:"/api/v1/state?key="+key,agent:false,
       signal:signal ? AbortSignal.any([deadline,signal]) : deadline,maxHeaderSize:8192,headers:{Accept:"application/json"}
     },response=>{
-      response.on("error",()=>resolve(null));
-      response.on("aborted",()=>resolve(null));
+      response.on("error",()=>resolve(unreachable));
+      response.on("aborted",()=>resolve(unreachable));
       const finish=value=>{resolve(value);response.destroy();};
       const code=response.statusCode;
-      if (code===204 || code===404 || code>=500) return finish(null);
+      if (code===204 || code===404) return finish(null);
+      if (code>=500) return finish(unreachable);
       if (code!==200 || Number(response.headers["content-length"])>boardLimit) return finish(invalid);
       const chunks=[];
       let length=0;
@@ -68,8 +71,13 @@ function getState(port,key,timeout,signal) {
         } catch {resolve(invalid);}
       });
     });
-    request.on("error",error=>resolve(error.code==="HPE_HEADER_OVERFLOW"?invalid:null));
+    request.on("error",error=>resolve(error.code==="HPE_HEADER_OVERFLOW"?invalid:unreachable));
   });
+}
+
+async function getState(...args) {
+  const state=await readState(...args);
+  return state===unreachable?null:state;
 }
 
 async function watch({final:file,port},evaluate,{waitMs=10000,pollMs=200,requestMs=900,signal}={}) {
@@ -124,4 +132,4 @@ if (require.main===module) main(process.argv.slice(2)).catch(()=>
   process.exitCode=summary.status==="VERIFIED"?0:summary.status==="INCOMPLETE"?2:1;
 });
 
-module.exports={watch};
+module.exports={watch,readState,invalid,unreachable};

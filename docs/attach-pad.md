@@ -121,6 +121,9 @@ For an automatic exchange, [connect both monitors](pad-sync.md) before arming. F
 
 For a manual exchange, send only the two `opening.json` files through your authorized private channel. Require opposite sides and equal plan and game hashes. Place Home's file into Away's monitor output as `peer.json` first. Then place Away's file into Home's output. Stop both helpers with Ctrl+C if either side reports an error, loses input, shows a menu or desyncs.
 
+The board watcher stops after 65 seconds without a new HUD phase. Count from the end of pitch one to the start of pitch two.
+If you need an [automatic finish receipt](prsh-finish.md#watch-a-netplay-finish), start the finish check after both monitors confirm the opening. Keep the board watcher running.
+
 Require a local `VERIFIED` in each `review.json`. The projected HUD and final keep only known gameplay fields, including the nested pitch, contact and roster data used by the verifiers. The companion replaces the native game ID with its hash. It reads only the admitted game's new decoded final and leaves the original game files in Rio. Keep the projected evidence private.
 
 ## Compare the projected PRSH captures
@@ -143,7 +146,10 @@ node runner/peers.cjs plans/nine-plays.json \
     away/hud.projected.jsonl home/hud.projected.jsonl
 ```
 
-With both HUD paths, require `VERIFIED` for the full pitch-start, end-slot and field-map scope. If required samples or maps are missing, retain the peer check's limited result.
+With both HUD paths, require `VERIFIED` for the [full board and field checks](../suite/runner/PEERS.md#read-the-result).
+The source checker compares the count, occupied bases and roster slots at both ends of each pitch.
+The last live score can precede the last run. Check the finish receipt separately.
+If required samples or maps are missing, retain the peer check's limited result.
 
 ## Remove temporary controller files
 

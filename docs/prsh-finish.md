@@ -1,6 +1,7 @@
 # Check the final score in Stream Helper
 
-Use this check for one offline three-inning game in Project Rio 2.3.2 with stock Project Rio Stream Helper 2.1.0.
+Use these checks for three-inning games in Project Rio 2.3.2 with Project Rio Stream Helper 2.1.0.
+For NetPlay, [watch the finish](#watch-a-netplay-finish) on each computer. Then [compare the projected files](#check-saved-data-from-two-computers).
 Use a private test profile. Keep the decoded report on this computer.
 
 ## Why the last pitch is insufficient
@@ -67,11 +68,59 @@ Preserve the original result. Label a replay of saved data separately.
 Check the [live pitch samples](../suite/runner/PEERS.md) separately.
 This procedure cannot certify a broadcast image, an OBS scene or a second computer.
 
+## Watch a NetPlay finish
+
+Use the source checkout and Node.js 22 or later on each computer.
+Enable automatic capture for scoreboard 1. Set `PORT` to the local Stream Helper port.
+To check the API field types, run this optional command from the repository root.
+
+```sh
+node tools/live_game.cjs check --port "$PORT"
+```
+
+Read the results for `score.1` and `postgame.1` separately.
+`PENDING` can mean an idle board. `UNREACHABLE` means the request failed.
+`INVALID` or `DIFFERENT` means the response or its field types failed a check.
+`MATCH` confirms field types only.
+
+1. Start the [board watcher](attach-pad.md#arm-and-finish) before pitch one. Keep it running.
+2. Confirm the opening on both computers. Start the command below while the game is active.
+   Use the absolute monitor output path for `MONITOR_OUT`.
+   Set `STATS_DIR` to the same absolute `StatFiles/MarioSuperstarBaseball` path as the monitor.
+   Rio can create the last folder during the game.
+
+```sh
+node tools/live_game.cjs finish --run "$MONITOR_OUT" --stats-dir "$STATS_DIR" --port "$PORT"
+```
+
+3. Check for the message that the active scoreboard matches the admitted game.
+   Keep Stream Helper open. Do not start another game.
+4. Wait for the finish check to exit. Require `VERIFIED` on each computer.
+   [Project the board log](attach-pad.md#compare-the-projected-prsh-captures) on each computer.
+   Continue at step 5 of the [paired check](#check-saved-data-from-two-computers).
+
+The helper requires an active scoreboard for the admitted game.
+It replays both HUD phases of each pitch with the pinned controller logic.
+It compares the review and the projected final with the replay and the local Rio report.
+It stops waiting for a review after 65 seconds without HUD log growth or 30 minutes from arming.
+
+After the replay passes, the helper checks the board and automatic box score for 120 seconds.
+Both states must match for at least the last two seconds.
+If the board leaves **Final** during a sample, the check fails even if **Final** returns.
+The helper waits 200 milliseconds between pairs of requests. Each request can take up to 900 milliseconds.
+Changes between samples or after the last sample can go undetected.
+
+A pass creates one local `finish.projected.json`. The helper never replaces an existing receipt.
+It keeps the API responses in memory. A local pass covers the finish only.
+The paired check still requires complete board samples and field maps.
+Keep any `STOP` or `INCOMPLETE` result. A later manual snapshot cannot establish that the board stayed at **Final**.
+
 ## Check saved data from two computers
 
 Use this check after one shared NetPlay game. It joins the live phases, field maps and final scores from both computers.
 The pair check makes no network requests. Run the commands from the repository root.
 Keep decoded reports, watch logs and finish states on the computer that made them. Compare only the projected files.
+For existing automatic receipts, start at step 5. Use steps 1 through 4 for a manual snapshot.
 
 1. On each computer, follow [Arm and finish](attach-pad.md#arm-and-finish) and [project the board log](attach-pad.md#compare-the-projected-prsh-captures).
    The monitor folder then holds `final.projected.json`, `hud.projected.jsonl` and `board.projected.jsonl`.
@@ -113,6 +162,13 @@ Without `--projected`, the command reads the older raw file names. Use that form
 | 2 | INCOMPLETE | A file, phase or settled final score is missing. This is not a pass. |
 
 The result gives the away score first. It omits names, game IDs and file paths.
+The [live check](../suite/runner/PEERS.md#read-the-result) compares both samples with the same pitch.
+At pitch end, Stream Helper can already show the runs from that play.
+The checker accepts the pre-play score or the full score with those runs.
+It rejects a different count, half, inning, occupied base or roster slot.
+The last live sample can still show the score before a walk-off.
+The finish receipt always requires the winning run on the board and in the box score.
+
 `finalRoster` has its own result because saved character names are optional:
 
 - `MATCHED`: both final boards list the same character names in each roster slot.
