@@ -4,11 +4,11 @@
 
 ## Build one feature for Gecko or game.rel
 
-[Start with the mod framework](mods/README.md). Write a pitch or contact handler in C. Build a guarded Gecko code for the original disc or a private image with a changed match module. Use the REL target when two events need shared state. The examples include an offline replay check for pitcher attribution across the DK swap.
+[Start with the mod framework](mods/README.md). Write a pitch, contact, lineup or fielding handler in C. Build a guarded Gecko code for the original disc or a private image with a changed match module. Use the REL target when two events need shared state. The examples include an offline replay check for pitcher attribution across the DK swap.
 
 ## Repeat the official 2.3.2 control
 
-[Run the three-inning fielding swap](replay/README.md) with your own US ISO. The Python runner builds a controller movie and checks the local results against the Mac reference. Windows and Linux gameplay need independent confirmation. The automated checks use synthetic data only.
+[Run the three-inning fielding swap](replay/README.md) with your own US ISO. The Python runner builds a controller movie and checks the local results against the Mac reference. [Windows, macOS and Linux](https://mssb.coltonjbradshaw.com/developer/cross-platform/#platforms) reproduced the stale field at the start of pitch three. Use the [portable comparison](https://github.com/Cjericho4/mssb-rio-compatibility/tree/413feda244f982c77e8c5a3fbdc6ee97e2ae21db/replay) for Linux contact values. The automated checks use synthetic data only.
 
 ## Latest experiment · Rio 2.3.2
 

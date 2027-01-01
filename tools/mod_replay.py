@@ -55,7 +55,56 @@ def check_events(example, changes, final, data):
     return {"contacts_by_pitcher": counts, "changes": len(changes)}
 
 
-def run(args, manifest, directory, reference, pc):
+def check_rosters(example, changes, final, data, updates):
+    def pack(frame):
+        return [
+            int.from_bytes(bytes([char, slot, frame[key]["Fielding Position"], captain]), "big")
+            for key, (slot, char, captain) in zip(study.ROWS, data["players"], strict=True)
+        ]
+
+    initial, swapped = pack(updates[0]), pack(updates[5])
+    moved = [i for i, (a, b) in enumerate(zip(initial, swapped)) if a != b]
+    check(moved == [9, 11], "the control does not exchange the expected two home players")
+    report = {"moved_home_slots": [i - 9 for i in moved], "snapshots": len(changes)}
+    if example in ("lineup", "defense"):
+        expected = [initial, swapped] if example == "lineup" else [swapped]
+    else:
+        counts = [0] * 18
+
+        def snapshot(after):
+            return [
+                1 + after,
+                0,
+                *(swapped if after else initial),
+                18,
+                0,
+                sum(1 << i for i in moved) if after else 0,
+                2 if after else 0,
+                *counts,
+            ]
+
+        expected = [snapshot(False)]
+        for index, e in enumerate(final["Events"]):
+            if index == 2:
+                expected.append(snapshot(True))
+            slot = 9 * (1 - e["Half Inning"]) + e["Pitcher Roster Loc"]
+            counts[slot] += 1
+            expected.append(snapshot(index >= 2))
+        check(counts == data["pitches"], "control pitch totals differ")
+        report.update(assignments=18, resumed_changes=2, batting_moves=0, pitches=counts)
+    for index, (actual, wanted) in enumerate(zip(changes, expected)):
+        check(actual == wanted, f"wrong {example} state at update {index}: {actual} vs {wanted}")
+    check(
+        len(changes) == len(expected), f"expected {len(expected)} {example} updates, got {len(changes)}"
+    )
+    return report
+
+
+# A single Darwin datagram holds at most 113 full address/value pairs.
+BLOCK = 384
+
+
+def run(args, manifest, directory, reference, pc, *, block=None, verified_code=None):
     target = args.target
     probe = pc is None
     study.prepare(directory)
@@ -79,7 +128,15 @@ def run(args, manifest, directory, reference, pc):
     if not probe:
         state = pc + manifest["code_bytes"]
         end = state + manifest["state_bytes"]
-        addresses.update(range(pc, end, 4))
+        if block is not None:
+            start, stop = block
+            addresses.update(range(start, stop, 4))
+        else:
+            addresses.update(range(state, end, 4))
+            stop = min(state, pc + (113 - len(addresses)) * 4)
+            check(stop >= pc + max(sites.values()) + 24, "state too large for one watcher sample")
+            addresses.update(range(pc, stop, 4))
+    check(len(addresses) <= 113, "watcher request too large")
     memory = dict.fromkeys(addresses, 0)
     watcher = user / "MemoryWatcher"
     watcher.mkdir()
@@ -141,9 +198,15 @@ def run(args, manifest, directory, reference, pc):
                                 check(0x81700000 < dest < 0x81800000, "unexpected Gecko location")
                                 return dest
                             check(dest == pc + offset, "wrong hook destination")
+                        if block is not None:
+                            return b"".join(struct.pack(">I", memory[a]) for a in range(start, stop, 4))
                         if not verified:
-                            code = b"".join(struct.pack(">I", memory[a]) for a in range(pc, state, 4))
-                            if hashlib.sha256(code).hexdigest() == manifest["code_sha256"]:
+                            code = b"".join(struct.pack(">I", memory[a]) for a in range(pc, stop, 4))
+                            if (
+                                code == verified_code[: len(code)]
+                                if verified_code is not None
+                                else hashlib.sha256(code).hexdigest() == manifest["code_sha256"]
+                            ):
                                 check(
                                     not any(memory[a] for a in range(state, end, 4)),
                                     "state already in use",
@@ -156,7 +219,7 @@ def run(args, manifest, directory, reference, pc):
                                 changes.append(row)
                                 prior = row
                 check(verified or sample < 4600, "feature failed to load")
-                if not probe:
+                if not probe and block is None:
                     try:
                         current = hud.stat().st_mtime_ns
                         if stamp != current:
@@ -193,7 +256,11 @@ def run(args, manifest, directory, reference, pc):
         "contacts": len(data["contacts"]),
         "updates": len(updates),
         "players": len(data["players"]),
-        "measured": check_events(example, changes, final, data),
+        "measured": (
+            check_rosters(example, changes, final, data, updates)
+            if example in ("lineup", "defense", "players")
+            else check_events(example, changes, final, data)
+        ),
         "differences": differences,
     }
 
@@ -208,7 +275,10 @@ def main():
     check(sys.platform == "darwin", "the isolated game runner requires macOS")
     manifest = json.loads((args.build / "manifest.json").read_text())
     check(args.target in manifest, "target missing from this build")
-    check(manifest["feature"] in ("pitches", "contact", "attribution"), "use a bundled example")
+    check(
+        manifest["feature"] in ("pitches", "contact", "attribution", "lineup", "defense", "players"),
+        "use a bundled example",
+    )
     source = SDK / "examples" / (manifest["feature"] + ".c")
     check(
         hashlib.sha256(source.read_bytes()).hexdigest() == manifest["source_sha256"], "example changed"
@@ -220,7 +290,22 @@ def main():
             pc = run(args, manifest, Path(tmp) / "probe", ref, None)
         else:
             pc = manifest["rel"]["code"]
-        result = run(args, manifest, Path(tmp) / "game", ref, pc)
+        code = None
+        if manifest["code_bytes"] + manifest["state_bytes"] > BLOCK:
+            end = pc + manifest["code_bytes"]
+            code = b"".join(
+                run(
+                    args,
+                    manifest,
+                    Path(tmp) / f"boot-{start}",
+                    ref,
+                    pc,
+                    block=(start, min(start + BLOCK, end)),
+                )
+                for start in range(pc, end, BLOCK)
+            )
+            check(hashlib.sha256(code).hexdigest() == manifest["code_sha256"], "loaded code differs")
+        result = run(args, manifest, Path(tmp) / "game", ref, pc, verified_code=code)
     print(json.dumps(result, indent=2))
 
 

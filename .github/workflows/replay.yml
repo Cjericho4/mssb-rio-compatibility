@@ -27,3 +27,4 @@ jobs:
       - run: python -B -m unittest discover -s tests -p test_replay.py -v
       - run: python -m pip install -r requirements.txt
       - run: python -B -m unittest discover -s tests -p test_mod.py -v
+      - run: python -B -m unittest discover -s tests -p test_player_events.py -v

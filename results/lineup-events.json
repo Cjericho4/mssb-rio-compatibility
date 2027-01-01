@@ -1,0 +1,147 @@
+{
+  "client": "Project Rio 2.3.2",
+  "platform": "macOS arm64",
+  "renderer": "Null",
+  "netplay": false,
+  "replay": "series-b-stock-1",
+  "runs": [
+    {
+      "example": "lineup",
+      "target": "gecko",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "moved_home_slots": [
+          0,
+          2
+        ],
+        "snapshots": 2
+      },
+      "differences": [],
+      "code_bytes": 540,
+      "state_bytes": 72,
+      "code_sha256": "531fbc3544151974138c699939cb52aabca4ed7a135ea04c7ed2f279aaf47ba8"
+    },
+    {
+      "example": "lineup",
+      "target": "rel",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "moved_home_slots": [
+          0,
+          2
+        ],
+        "snapshots": 2
+      },
+      "differences": [],
+      "code_bytes": 540,
+      "state_bytes": 72,
+      "code_sha256": "531fbc3544151974138c699939cb52aabca4ed7a135ea04c7ed2f279aaf47ba8"
+    },
+    {
+      "example": "defense",
+      "target": "gecko",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "moved_home_slots": [
+          0,
+          2
+        ],
+        "snapshots": 1
+      },
+      "differences": [],
+      "code_bytes": 612,
+      "state_bytes": 72,
+      "code_sha256": "f55b4859551f10d1a7e355ac6852b4f207ca1cb9f82159e26f10af7e45d50327"
+    },
+    {
+      "example": "defense",
+      "target": "rel",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "moved_home_slots": [
+          0,
+          2
+        ],
+        "snapshots": 1
+      },
+      "differences": [],
+      "code_bytes": 612,
+      "state_bytes": 72,
+      "code_sha256": "f55b4859551f10d1a7e355ac6852b4f207ca1cb9f82159e26f10af7e45d50327"
+    },
+    {
+      "example": "players",
+      "target": "rel",
+      "score": [
+        2,
+        0
+      ],
+      "pitches": 57,
+      "contacts": 12,
+      "updates": 114,
+      "players": 18,
+      "measured": {
+        "moved_home_slots": [
+          0,
+          2
+        ],
+        "snapshots": 59,
+        "assignments": 18,
+        "resumed_changes": 2,
+        "batting_moves": 0,
+        "pitches": [
+          30,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          25,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "differences": [],
+      "code_bytes": 1524,
+      "state_bytes": 168,
+      "code_sha256": "970d3d6c07940f1738cfa3622a2bf08b80fb7031fb77e01077f583269e1c1025"
+    }
+  ]
+}
